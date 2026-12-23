@@ -88,6 +88,45 @@ export const CHANGE_TYPE_CONFIG: Record<
 
 export const BUILTIN_RELEASES: ReleaseLog[] = [
   {
+    id: 'v1.0.14',
+    tagName: 'v1.0.14',
+    version: '1.0.14',
+    title: 'v1.0.14 版本更新',
+    publishedAt: '2026-12-23',
+    htmlUrl: 'https://github.com/wavesbig/fund-farm/releases/tag/v1.0.14',
+    items: [
+      {
+        id: 'v1.0.14-0',
+        type: 'fix',
+        scope: '依赖',
+        description: '更新 Next.js、Sentry SDK 和 Lodash 至安全修复版本。',
+        raw: 'fix(依赖): 更新 Next.js、Sentry SDK 和 Lodash 至安全修复版本。'
+      },
+      {
+        id: 'v1.0.14-1',
+        type: 'feat',
+        scope: '收益',
+        description: '组合和单只基金可按日、周、月、年查看收益。组合收益支持日历和逐日基金明细。',
+        raw: 'feat(收益): 组合和单只基金可按日、周、月、年查看收益。组合收益支持日历和逐日基金明细。'
+      },
+      {
+        id: 'v1.0.14-2',
+        type: 'fix',
+        scope: '收益',
+        description:
+          '按北京时间标注实际净值日，区分今日、昨日、前一交易日、估算和待更新。统一加减仓和红利再投后的收益计算。',
+        raw: 'fix(收益): 按北京时间标注实际净值日，区分今日、昨日、前一交易日、估算和待更新。统一加减仓和红利再投后的收益计算。'
+      },
+      {
+        id: 'v1.0.14-3',
+        type: 'style',
+        scope: '界面',
+        description: '简化首页、基金详情和登录界面，移除刷新时的数字滚动和行情轮播，调整窄屏表格布局。',
+        raw: 'style(界面): 简化首页、基金详情和登录界面，移除刷新时的数字滚动和行情轮播，调整窄屏表格布局。'
+      }
+    ]
+  },
+  {
     id: 'v1.0.13',
     tagName: 'v1.0.13',
     version: '1.0.13',
