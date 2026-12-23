@@ -6,6 +6,7 @@ import { isArray, isNumber, isString, isPlainObject } from 'lodash';
 import { asyncPool } from '@/app/lib/asyncHelper';
 import { fetchFundPeriodReturns } from '@/app/api/fund';
 import { isNavUpdated } from '@/app/lib/fundHelpers';
+import { findDailyEarnings } from '@/app/lib/dailyEarnings';
 import { SUMMARY_TAB_ID } from '@/app/constants';
 import type { Fund, FundGroup, Holding, DailyEarningItem } from '@/types';
 
@@ -23,6 +24,7 @@ export interface UseFundFilterSortOptions {
   holdingsForTabWithLinked: Record<string, Holding>;
   getHoldingProfitForTab: (fund: Fund, holding?: Holding) => any;
   todayStr: string;
+  previousTradingDate: string;
   currentFundDailyEarnings?: Record<string, DailyEarningItem[]>;
 }
 
@@ -47,6 +49,7 @@ export function useFundFilterSort({
   holdingsForTabWithLinked,
   getHoldingProfitForTab,
   todayStr,
+  previousTradingDate,
   currentFundDailyEarnings
 }: UseFundFilterSortOptions): UseFundFilterSortReturn {
   // 当前 tab 作用域下的基金（不包含“列表搜索”过滤）
@@ -270,38 +273,8 @@ export function useFundFilterSort({
         return sortOrder === 'asc' ? valA - valB : valB - valA;
       }
       if (sortBy === 'yesterdayProfit') {
-        const getYesterdayProfit = (code: string, jzrq?: string | null) => {
-          const list = currentFundDailyEarnings?.[code];
-          if (!isArray(list) || list.length === 0) return null;
-          let matchedDaily: any = null;
-          if (isString(jzrq)) {
-            if (jzrq === todayStr) {
-              for (let i = list.length - 1; i >= 0; i--) {
-                if (list[i]?.date && list[i].date < todayStr) {
-                  matchedDaily = list[i];
-                  break;
-                }
-              }
-            } else {
-              for (const item of list) {
-                if (item?.date === jzrq) {
-                  matchedDaily = item;
-                  break;
-                }
-              }
-            }
-          }
-          if (!matchedDaily && jzrq !== todayStr) {
-            const lastItem = list[list.length - 1];
-            // 仅当最近收益记录在 7 天以内（覆盖周末及法定小长假），才作为昨日收益兜底，避免陈旧历史记录干扰排序
-            if (lastItem?.date && Math.abs(dayjs(todayStr).diff(dayjs(lastItem.date), 'day')) <= 7) {
-              matchedDaily = lastItem;
-            }
-          }
-          return matchedDaily && Number.isFinite(Number(matchedDaily.earnings)) ? Number(matchedDaily.earnings) : null;
-        };
-        const valA = getYesterdayProfit(a.code, a.jzrq);
-        const valB = getYesterdayProfit(b.code, b.jzrq);
+        const valA = findDailyEarnings(currentFundDailyEarnings?.[a.code], previousTradingDate)?.earnings;
+        const valB = findDailyEarnings(currentFundDailyEarnings?.[b.code], previousTradingDate)?.earnings;
         const hasA = valA != null && Number.isFinite(valA);
         const hasB = valB != null && Number.isFinite(valB);
         if (!hasA && !hasB) return 0;
@@ -428,6 +401,7 @@ export function useFundFilterSort({
     currentFundDailyEarnings,
     fundExtraDataByCode,
     todayStr,
+    previousTradingDate,
     fundTagListsByCode
   ]);
 

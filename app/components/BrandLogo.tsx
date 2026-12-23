@@ -9,40 +9,13 @@ export interface BrandLogoProps {
 export const BrandLogo = React.memo(function BrandLogo({ isSyncing = false }: BrandLogoProps) {
   return (
     <div className="brand flex items-center gap-2 select-none shrink-0 min-w-max">
-      <div className="size-7 relative inline-flex items-center justify-center shrink-0" aria-label="养基场">
-        {/* 同步中图标 */}
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="absolute inset-0 m-auto transition-[opacity,transform] duration-250 ease-out"
-          style={{
-            opacity: isSyncing ? 1 : 0,
-            transform: isSyncing ? 'translateY(0px)' : 'translateY(4px)'
-          }}
-        >
-          <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" stroke="var(--primary)" />
-          <path d="M12 12v9" stroke="var(--accent)" />
-          <path d="m16 16-4-4-4 4" stroke="var(--accent)" />
-        </svg>
-
-        {/* 默认状态图标 (养基场 纯矢量超清小金鸡 Logo) */}
-        <svg
-          width="28"
-          height="28"
-          viewBox="0 0 32 32"
-          fill="none"
-          className="absolute inset-0 m-auto transition-[opacity,transform] duration-250 ease-out shrink-0 drop-shadow-sm"
-          style={{
-            opacity: isSyncing ? 0 : 1,
-            transform: isSyncing ? 'translateY(-4px)' : 'translateY(0px)'
-          }}
-        >
+      <div
+        className="size-7 relative inline-flex items-center justify-center shrink-0"
+        role="img"
+        aria-label={isSyncing ? '养基场，正在同步' : '养基场'}
+        aria-busy={isSyncing}
+      >
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" className="shrink-0">
           <defs>
             <linearGradient id="chickBody" x1="16" y1="6" x2="16" y2="30" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#FDE047" />

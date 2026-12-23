@@ -33,6 +33,11 @@ export interface SortRule {
   enabled?: boolean;
 }
 
+export const PROFIT_COLUMN_LABELS = {
+  todayProfit: '交易日收益',
+  yesterdayProfit: '前一交易日收益'
+};
+
 /** 排序规则的默认配置 */
 export const DEFAULT_SORT_RULES: SortRule[] = [
   { id: 'default', label: '默认', enabled: true },
@@ -40,8 +45,8 @@ export const DEFAULT_SORT_RULES: SortRule[] = [
   { id: 'yesterdayIncrease', label: '最新涨幅', enabled: false },
   { id: 'holdingAmount', label: '持仓金额', enabled: false },
   { id: 'holdingRatio', label: '持仓占比', enabled: false },
-  { id: 'todayProfit', label: '当日收益', enabled: false },
-  { id: 'yesterdayProfit', label: '昨日收益', enabled: false },
+  { id: 'todayProfit', label: PROFIT_COLUMN_LABELS.todayProfit, enabled: false },
+  { id: 'yesterdayProfit', label: PROFIT_COLUMN_LABELS.yesterdayProfit, enabled: false },
   { id: 'holdingDays', label: '持有天数', enabled: false },
   { id: 'holding', label: '持有收益', enabled: true },
   { id: 'estimateProfit', label: '估算收益', enabled: false },

@@ -15,14 +15,8 @@ import { DEFAULT_TZ, ONE_DAY_MS } from '@/app/constants';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-const getBrowserTimeZone = () => {
-  if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return tz || DEFAULT_TZ;
-  }
-  return DEFAULT_TZ;
-};
-const TZ = getBrowserTimeZone();
+// 基金净值和估值日期按中国市场口径落在北京时间，不能随浏览器时区变化。
+const TZ = DEFAULT_TZ;
 dayjs.tz.setDefault(TZ);
 const nowInTz = () => dayjs().tz(TZ);
 const toTz = (input: any) => (input ? dayjs.tz(input, TZ) : nowInTz());
@@ -435,7 +429,7 @@ export const fetchFundDividends = async (
   code: string,
   sdate: string
 ): Promise<Array<{ date: string; dividend: number; nav: number }>> => {
-  const edate = dayjs().format('YYYY-MM-DD');
+  const edate = dayjs().tz(TZ).format('YYYY-MM-DD');
   const rows = await fetchFundNetValueRange(code, sdate, edate);
   return rows
     .filter(

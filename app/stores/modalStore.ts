@@ -183,6 +183,7 @@ const getClosedModalState = () => ({
   mobileTableSettingModalOpen: false,
   mobileFundDrawerOpen: false,
   portfolioEarningsOpen: false,
+  portfolioEarningsScoped: false,
   sortSettingOpen: false,
   allSectorsModalOpen: false,
   groupModalOpen: false,
@@ -232,6 +233,7 @@ export interface ModalStoreState {
   mobileTableSettingModalOpen: boolean;
   mobileFundDrawerOpen: boolean;
   portfolioEarningsOpen: boolean;
+  portfolioEarningsScoped: boolean;
   sortSettingOpen: boolean;
   allSectorsModalOpen: boolean;
   allSectorsFilter: string;
@@ -298,6 +300,7 @@ export const useModalStore = create<ModalStoreState>((set, get) => ({
   mobileTableSettingModalOpen: false,
   mobileFundDrawerOpen: false,
   portfolioEarningsOpen: false,
+  portfolioEarningsScoped: false,
   sortSettingOpen: false,
   allSectorsModalOpen: false,
   allSectorsFilter: 'industry',

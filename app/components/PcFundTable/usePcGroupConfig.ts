@@ -3,15 +3,21 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { isArray, isObject, isFunction, debounce } from 'lodash';
 import { storageStore } from '@/app/stores';
-import { NON_FROZEN_COLUMN_IDS, PC_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED } from './types';
+import { defaultFundColumnOrder, NON_FROZEN_COLUMN_IDS, PC_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED } from './types';
 
 export interface UsePcGroupConfigOptions {
   groupKey: string;
+  hasHoldings: boolean;
   groups?: any[];
   onCustomSettingsChange?: () => void;
 }
 
-export function usePcGroupConfig({ groupKey, groups = [], onCustomSettingsChange }: UsePcGroupConfigOptions) {
+export function usePcGroupConfig({
+  groupKey,
+  hasHoldings,
+  groups = [],
+  onCustomSettingsChange
+}: UsePcGroupConfigOptions) {
   const currentGroupName = useMemo(() => {
     if (groupKey === 'all') return '全部';
     if (groupKey === 'fav') return '自选';
@@ -91,13 +97,6 @@ export function usePcGroupConfig({ groupKey, groups = [], onCustomSettingsChange
     return { sizing: sizingObj, order, visibility, pinned };
   };
 
-  const getDefaultPcGroupConfig = () => ({
-    order: [...NON_FROZEN_COLUMN_IDS],
-    visibility: null,
-    sizing: {},
-    pinned: []
-  });
-
   const getInitialConfigByGroup = () => {
     const parsed: Record<string, any> = getCustomSettingsWithMigration();
     const byGroup: Record<string, any> = {};
@@ -128,15 +127,13 @@ export function usePcGroupConfig({ groupKey, groups = [], onCustomSettingsChange
 
   const currentGroupPc = configByGroup[groupKey];
   const showFullFundName = currentGroupPc?.pcShowFullFundName ?? false;
-  const defaultPc = getDefaultPcGroupConfig();
-
   const columnOrder = useMemo(() => {
-    const order = currentGroupPc?.pcTableColumnOrder ?? defaultPc.order;
-    if (!isArray(order) || order.length === 0) return [...NON_FROZEN_COLUMN_IDS];
+    const order = currentGroupPc?.pcTableColumnOrder;
+    if (!isArray(order) || order.length === 0) return defaultFundColumnOrder(NON_FROZEN_COLUMN_IDS, hasHoldings);
     const valid = order.filter((id: string) => NON_FROZEN_COLUMN_IDS.includes(id));
     const missing = NON_FROZEN_COLUMN_IDS.filter((id: string) => !valid.includes(id));
     return [...valid, ...missing];
-  }, [currentGroupPc?.pcTableColumnOrder, defaultPc.order]);
+  }, [currentGroupPc?.pcTableColumnOrder, hasHoldings]);
 
   const columnVisibility: Record<string, boolean> = useMemo(() => {
     const vis = currentGroupPc?.pcTableColumnVisibility ?? null;
@@ -275,7 +272,7 @@ export function usePcGroupConfig({ groupKey, groups = [], onCustomSettingsChange
   };
 
   const handleResetColumnOrder = () => {
-    setColumnOrder([...NON_FROZEN_COLUMN_IDS]);
+    setColumnOrder(null);
   };
 
   const handleResetColumnVisibility = () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useEffect, forwardRef } from 'react';
+import React, { useMemo, useRef, forwardRef } from 'react';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -92,7 +92,6 @@ export default function FundIntradayChart({
 }: FundIntradayChartProps) {
   const isMobile = useIsMobile();
   const chartRef = useRef<any>(null);
-  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const chartColors = useMemo(() => getChartThemeColors(theme), [theme]);
   const funds = useStorageStore((s) => s.funds);
   const setFunds = useStorageStore((s) => s.setFunds);
@@ -178,6 +177,7 @@ export default function FundIntradayChart({
     const colors = getChartThemeColors(theme);
     return {
       responsive: true,
+      animation: false,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
@@ -229,41 +229,9 @@ export default function FundIntradayChart({
         if (target) {
           target.style.cursor = hasActive ? 'crosshair' : 'default';
         }
-
-        if (hoverTimeoutRef.current) {
-          clearTimeout(hoverTimeoutRef.current);
-          hoverTimeoutRef.current = null;
-        }
-
-        if (hasActive) {
-          hoverTimeoutRef.current = setTimeout(() => {
-            const c = chartRef.current;
-            if (!c || !c.canvas) return;
-            try {
-              c.setActiveElements([]);
-              if (c.tooltip) {
-                c.tooltip.setActiveElements([], { x: 0, y: 0 });
-              }
-              c.update();
-              if (target && target.style) {
-                target.style.cursor = 'default';
-              }
-            } catch (e) {
-              console.warn('Failed to update chart after hover timeout', e);
-            }
-          }, 2000);
-        }
       }
     };
   }, [theme]);
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const plugins = useMemo<Plugin<'line'>[]>(() => {
     const colors = getChartThemeColors(theme);

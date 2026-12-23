@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { isArray, isNumber } from 'lodash';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -94,18 +94,9 @@ export default function FundTrendChart({
 }: FundTrendChartProps) {
   const [range, setRange] = useState('3m');
   const chartRef = useRef<any>(null);
-  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const clearActiveIndexRef = useRef<(() => void) | null>(null);
   const [hiddenGrandSeries, setHiddenGrandSeries] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [tooltipInfo, setTooltipInfo] = useState<TooltipInfo | null>(null);
-
-  useEffect(() => {
-    clearActiveIndexRef.current = () => {
-      setActiveIndex(null);
-      setTooltipInfo(null);
-    };
-  });
 
   const chartColors = useMemo(() => getChartThemeColors(theme), [theme]);
 
@@ -268,6 +259,7 @@ export default function FundTrendChart({
     const colors = getChartThemeColors(theme);
     return {
       responsive: true,
+      animation: false,
       maintainAspectRatio: false,
       plugins: {
         legend: {
@@ -280,6 +272,7 @@ export default function FundTrendChart({
           external: (context) => {
             const { chart, tooltip } = context;
             if (tooltip.opacity === 0) {
+              setActiveIndex(null);
               setTooltipInfo(null);
               return;
             }
@@ -399,41 +392,11 @@ export default function FundTrendChart({
     };
   }, [theme, data]);
 
-  useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    };
-  }, []);
-
   const plugins = useMemo<Plugin<'line'>[]>(() => {
     const colors = getChartThemeColors(theme);
     return [
       {
         id: 'crosshair',
-        afterEvent: (chart: any, args: any) => {
-          const { event, replay } = args || {};
-          if (!event || replay) return;
-
-          const type = event.type;
-          if (type === 'mousemove' || type === 'click') {
-            if (hoverTimeoutRef.current) {
-              clearTimeout(hoverTimeoutRef.current);
-              hoverTimeoutRef.current = null;
-            }
-
-            hoverTimeoutRef.current = setTimeout(() => {
-              if (!chart || !chartRef.current || chart !== chartRef.current) return;
-              chart.setActiveElements([]);
-              if (chart.tooltip) {
-                chart.tooltip.setActiveElements([], { x: 0, y: 0 });
-              }
-              chart.update();
-              clearActiveIndexRef.current?.();
-            }, 2000);
-          }
-        },
         afterDraw: (chart: any) => {
           const ctx = chart.ctx;
           const datasets = chart.data.datasets;
@@ -624,11 +587,7 @@ export default function FundTrendChart({
 
   const renderTrendTooltip = (className: string) =>
     tooltipInfo ? (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
+      <div
         className={`glass trend-tooltip ${className}`}
         style={{
           position: 'absolute',
@@ -678,12 +637,12 @@ export default function FundTrendChart({
               : '--'}
           </span>
         </div>
-      </motion.div>
+      </div>
     ) : null;
 
   const chartBlock = (
     <div className="trend-chart-panel" style={{ position: 'relative' }}>
-      <AnimatePresence initial={false}>{renderTrendTooltip('trend-tooltip-mobile')}</AnimatePresence>
+      {renderTrendTooltip('trend-tooltip-mobile')}
 
       <div
         className="row"
@@ -852,7 +811,7 @@ export default function FundTrendChart({
 
         {data.length > 0 && <Line ref={chartRef} data={chartData as any} options={options} plugins={plugins} />}
 
-        <AnimatePresence initial={false}>{renderTrendTooltip('trend-tooltip-desktop')}</AnimatePresence>
+        {renderTrendTooltip('trend-tooltip-desktop')}
       </div>
 
       <div className="flex justify-center mt-3 px-2">

@@ -33,6 +33,8 @@ import { cn } from '@/lib/utils';
 import DataSourceAccuracyBadge from '../DataSourceAccuracyBadge';
 import BatchRemoveHeader from './BatchRemoveHeader';
 import FundNameCell from './FundNameCell';
+import { ProfitCell, ProfitHeader } from './ProfitColumn';
+import FitText from '../FitText';
 
 export interface UsePcTableColumnsOptions {
   currentTab?: string;
@@ -167,8 +169,8 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
             </div>
           );
         },
-        size: 300,
-        minSize: 280,
+        size: isEditMode ? 360 : 260,
+        minSize: isEditMode ? 320 : 210,
         enablePinning: true,
         cell: (info) => (
           <FundNameCell
@@ -542,7 +544,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
       {
         accessorKey: 'yesterdayChangePercent',
         header: '最新涨幅',
-        size: 135,
+        size: 112,
         minSize: 100,
         cell: (info) => {
           const original = info.row.original || {};
@@ -581,7 +583,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
       {
         accessorKey: 'estimateChangePercent',
         header: '估算涨幅',
-        size: 135,
+        size: 112,
         minSize: 100,
         cell: (info) => {
           const original = info.row.original || {};
@@ -670,61 +672,15 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
       {
         accessorKey: 'totalChangePercent',
         header: '估算收益',
-        size: 145,
-        minSize: 115,
-        cell: (info) => {
-          const original = info.row.original || {};
-          const value = original.estimateProfitValue;
-          const hasProfit = value != null;
-          const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-          const amountStr = hasProfit ? (original.estimateProfit ?? '') : '—';
-          const percentStr = original.estimateProfitPercent ?? '';
-
-          return (
-            <div style={{ width: '100%' }}>
-              <span
-                className={cls}
-                title={hasProfit && !masked ? `${amountStr} (${percentStr})` : undefined}
-                style={{
-                  fontWeight: 700,
-                  display: 'block',
-                  fontSize: PC_NUMERIC_FONT_SIZE,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-              </span>
-              {hasProfit && percentStr && !masked ? (
-                <span
-                  className={`${cls} estimate-profit-percent`}
-                  style={{
-                    display: 'block',
-                    fontSize: 'clamp(12px, 0.95vw, 13.5px)',
-                    opacity: 0.9,
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  {percentStr}
-                </span>
-              ) : null}
-            </div>
-          );
-        },
-        meta: {
-          align: 'right',
-          cellClassName: 'total-change-cell'
-        }
+        size: 124,
+        minSize: 108,
+        cell: (info) => <ProfitCell row={info.row.original} field="estimateProfit" masked={masked} />,
+        meta: { align: 'right', cellClassName: 'total-change-cell' }
       },
       {
         accessorKey: 'holdingAmount',
         header: '持仓金额',
-        size: 155,
+        size: 148,
         minSize: 125,
         cell: (info) => {
           const original = info.row.original || {};
@@ -764,21 +720,13 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
               }}
             >
               <div className="flex-1 min-w-0 text-right">
-                <span
-                  title={val !== '—' && !masked ? String(val) : undefined}
-                  style={{
-                    fontWeight: 700,
-                    fontSize: PC_NUMERIC_FONT_SIZE,
-                    fontVariantNumeric: 'tabular-nums',
-                    display: 'block',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                  className="underline decoration-border/60 underline-offset-4 group-hover/holding-cell:decoration-primary transition-colors"
+                <FitText
+                  maxFontSize={15}
+                  minFontSize={8}
+                  className="font-semibold underline decoration-border/60 underline-offset-4 group-hover/holding-cell:decoration-primary transition-colors"
                 >
                   {masked ? <span className="mask-text">******</span> : val}
-                </span>
+                </FitText>
               </div>
               <span
                 className="inline-flex items-center justify-center size-4 rounded bg-muted/40 border border-border/70 text-muted-foreground/80 group-hover/holding-cell:bg-primary group-hover/holding-cell:text-primary-foreground group-hover/holding-cell:border-primary transition-all shrink-0"
@@ -954,165 +902,27 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
       },
       {
         accessorKey: 'todayProfit',
-        header: '当日收益',
-        size: 145,
-        minSize: 115,
-        cell: (info) => {
-          const original = info.row.original || {};
-          const value = original.todayProfitValue;
-          const hasProfit = value != null;
-          const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-          const amountStr = hasProfit ? (info.getValue() ?? '') : '—';
-          const percentStr = original.todayProfitPercent ?? '';
-          return (
-            <div style={{ width: '100%' }}>
-              <span
-                className={cls}
-                title={hasProfit && !masked ? `${amountStr} (${percentStr})` : undefined}
-                style={{
-                  fontWeight: 700,
-                  display: 'block',
-                  fontSize: PC_NUMERIC_FONT_SIZE,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-              </span>
-              {percentStr && !masked ? (
-                <span
-                  className={`${cls} today-profit-percent`}
-                  style={{
-                    display: 'block',
-                    fontSize: 'clamp(12px, 0.95vw, 13.5px)',
-                    opacity: 0.9,
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  {percentStr}
-                </span>
-              ) : null}
-            </div>
-          );
-        },
-        meta: {
-          align: 'right',
-          cellClassName: 'profit-cell'
-        }
+        header: ProfitHeader,
+        size: 124,
+        minSize: 108,
+        cell: (info) => <ProfitCell row={info.row.original} field="todayProfit" masked={masked} />,
+        meta: { align: 'right', cellClassName: 'profit-cell' }
       },
       {
         accessorKey: 'yesterdayProfit',
-        header: '昨日收益',
-        size: 145,
-        minSize: 115,
-        cell: (info) => {
-          const original = info.row.original || {};
-          const value = original.yesterdayProfitValue;
-          const hasProfit = value != null;
-          const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-          const amountStr = hasProfit ? (info.getValue() ?? '') : '—';
-          const percentStr = original.yesterdayProfitPercent ?? '';
-          const pctVal = original.yesterdaySecondLinePctValue;
-          const pctCls =
-            pctVal != null && Number.isFinite(pctVal) ? (pctVal > 0 ? 'up' : pctVal < 0 ? 'down' : '') : 'muted';
-          return (
-            <div style={{ width: '100%' }}>
-              <span
-                className={cls}
-                title={hasProfit && !masked ? `${amountStr} (${percentStr})` : undefined}
-                style={{
-                  fontWeight: 700,
-                  display: 'block',
-                  fontSize: PC_NUMERIC_FONT_SIZE,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-              </span>
-              {percentStr && !masked ? (
-                <span
-                  className={`${pctCls} yesterday-profit-percent`}
-                  style={{
-                    display: 'block',
-                    fontSize: 'clamp(12px, 0.95vw, 13.5px)',
-                    opacity: 0.9,
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  {percentStr}
-                </span>
-              ) : null}
-            </div>
-          );
-        },
-        meta: {
-          align: 'right',
-          cellClassName: 'yesterday-profit-cell'
-        }
+        header: ProfitHeader,
+        size: 124,
+        minSize: 108,
+        cell: (info) => <ProfitCell row={info.row.original} field="yesterdayProfit" masked={masked} />,
+        meta: { align: 'right', cellClassName: 'yesterday-profit-cell' }
       },
       {
         accessorKey: 'holdingProfit',
         header: '持有收益',
-        size: 145,
-        minSize: 115,
-        cell: (info) => {
-          const original = info.row.original || {};
-          const value = original.holdingProfitValue;
-          const hasTotal = value != null;
-          const cls = hasTotal ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-          const amountStr = hasTotal ? (info.getValue() ?? '') : '—';
-          const percentStr = original.holdingProfitPercent ?? '';
-          return (
-            <div style={{ width: '100%' }}>
-              <span
-                className={cls}
-                title={hasTotal && !masked ? `${amountStr} (${percentStr})` : undefined}
-                style={{
-                  fontWeight: 700,
-                  display: 'block',
-                  fontSize: PC_NUMERIC_FONT_SIZE,
-                  fontVariantNumeric: 'tabular-nums',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}
-              >
-                {masked && hasTotal ? <span className="mask-text">******</span> : amountStr}
-              </span>
-              {percentStr && !masked ? (
-                <span
-                  className={`${cls} holding-profit-percent`}
-                  style={{
-                    display: 'block',
-                    fontSize: 'clamp(12px, 0.95vw, 13.5px)',
-                    opacity: 0.9,
-                    fontWeight: 500,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                >
-                  {percentStr}
-                </span>
-              ) : null}
-            </div>
-          );
-        },
-        meta: {
-          align: 'right',
-          cellClassName: 'holding-profit-cell'
-        }
+        size: 124,
+        minSize: 108,
+        cell: (info) => <ProfitCell row={info.row.original} field="holdingProfit" masked={masked} />,
+        meta: { align: 'right', cellClassName: 'holding-cell' }
       },
       {
         id: 'actions',

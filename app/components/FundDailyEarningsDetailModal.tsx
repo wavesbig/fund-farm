@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isArray, isNumber } from 'lodash';
+import { isArray } from 'lodash';
 import { ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { X } from 'lucide-react';
 import { useIsMobile } from '@/app/hooks/useIsMobile';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerClose, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
-import { formatMoney } from '@/lib/utils';
+import { earningsClass, formatEarnings } from '@/lib/utils';
 import type { DailyEarningItem } from '@/types';
 
 export interface FundDailyEarningsDetailModalProps {
@@ -37,7 +37,7 @@ export default function FundDailyEarningsDetailModal({
 
   useEffect(() => {
     if (open) setVisibleCount(30);
-  }, [open, series]);
+  }, [open]);
 
   const data = useMemo(() => buildTableRows(series), [series]);
 
@@ -53,18 +53,8 @@ export default function FundDailyEarningsDetailModal({
         accessorKey: 'earnings',
         header: '收益',
         cell: (info) => {
-          const v = info.getValue() as number | undefined;
-          const isValid = isNumber(v) && Number.isFinite(v);
-          if (masked) return '***';
-          if (!isValid || v === undefined) return '—';
-          const sign = v > 0 ? '+' : v < 0 ? '-' : '';
-          const cls = v > 0 ? 'up' : v < 0 ? 'down' : '';
-          return (
-            <span className={cls}>
-              {sign}
-              {formatMoney(Math.abs(v))}
-            </span>
-          );
+          const value = info.getValue() as number | undefined;
+          return <span className={earningsClass(value, masked)}>{formatEarnings(value, masked)}</span>;
         },
         meta: { align: 'right' }
       },
@@ -74,23 +64,14 @@ export default function FundDailyEarningsDetailModal({
         cell: (info) => {
           const v = info.getValue() as number | undefined;
           const row = info.row?.original;
-          const earnings = Number(row?.earnings);
+          const earnings = row?.earnings;
           const baseCostAmount = Number(row?.baseCostAmount);
           const derivedRate =
             Number.isFinite(earnings) && Number.isFinite(baseCostAmount) && baseCostAmount > 0
               ? (earnings / baseCostAmount) * 100
               : null;
           const rateValue = v != null && Number.isFinite(v) ? v : derivedRate;
-          if (masked) return '***';
-          if (rateValue == null || !Number.isFinite(rateValue)) return '—';
-          const sign = rateValue > 0 ? '+' : '';
-          const cls = rateValue > 0 ? 'up' : rateValue < 0 ? 'down' : '';
-          return (
-            <span className={cls}>
-              {sign}
-              {rateValue.toFixed(2)}%
-            </span>
-          );
+          return <span className={earningsClass(rateValue, masked)}>{formatEarnings(rateValue, masked, true)}</span>;
         },
         meta: { align: 'right' }
       }

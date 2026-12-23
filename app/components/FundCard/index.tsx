@@ -9,10 +9,9 @@ import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { isArray, isNumber, isObject, isString } from 'lodash';
 import { PlusCircle } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn, earningsClass, formatEarnings, formatMoney } from '@/lib/utils';
 import { useStorageStore, storageStore, useModalStore } from '@/app/stores';
 import { fetchFundHoldings, fetchFundData } from '@/app/api/fund';
 import { useIsMobile } from '@/app/hooks/useIsMobile';
@@ -414,25 +413,20 @@ const FundCard = memo(function Index({
 
   const holding = holdings?.[f?.code];
   const profit = getHoldingProfit?.(f, holding) ?? null;
+  const canShowDailyRate = profit?.dailyRate != null;
+  const holdingCostAmount = holding?.cost * holding?.share;
+  const canShowHoldingRate = holdingCostAmount > 0 && profit?.profitTotal != null;
   const hasHoldings =
     topHoldings.holdingsIsLastQuarter && isArray(topHoldings.holdings) && topHoldings.holdings.length > 0;
-  // “我的收益”(每日收益)只依赖份额；成本价缺失也应可展示
-  const hasHoldingShare = holding && isNumber(holding.share) && holding.share >= 0;
+  // 已记录的收益金额与当前成本价、当日净值是否可用无关。
+  const hasHoldingShare = isAdded && isNumber(holding?.share) && holding.share >= 0;
 
   // 兼容旧逻辑：部分 UI 仍需要“持仓金额/成本”完整信息
   const hasHoldingAmount =
     !!profit && holding && isNumber(holding.share) && holding.share >= 0 && isNumber(holding.cost) && holding.cost >= 0;
 
-  const dailyEarningsSeries = useMemo(() => {
-    if (!hasHoldingShare) return [];
-    const list = fundDailyEarnings?.[f?.code];
-    return isArray(list) ? list : [];
-  }, [fundDailyEarnings, f?.code, hasHoldingShare]);
-
-  const displayDailyEarningsSeries = useMemo(() => {
-    if (!hasHoldingShare) return [];
-    return dailyEarningsSeries;
-  }, [dailyEarningsSeries, hasHoldingShare]);
+  const history = fundDailyEarnings?.[f?.code];
+  const dailyEarningsSeries = isArray(history) ? history : [];
 
   const showFavoriteButton = currentTab === 'all' || currentTab === 'fav';
   const relatedSectorRaw = f?.relatedSector != null ? String(f.relatedSector).trim() : '';
@@ -851,44 +845,33 @@ const FundCard = memo(function Index({
                 className="stat"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (profit.profitToday != null) {
+                  if (canShowDailyRate) {
                     onTodayPercentModeToggle?.(f.code);
                   }
                 }}
-                title={profit.profitToday != null ? '点击切换金额/百分比' : undefined}
+                title={canShowDailyRate ? '点击切换金额/百分比' : undefined}
                 style={{
-                  cursor: profit.profitToday != null ? 'pointer' : 'default',
+                  cursor: canShowDailyRate ? 'pointer' : 'default',
                   flexDirection: 'column',
                   gap: 4
                 }}
               >
                 <span className="label" style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  当日收益{todayPercentModes?.[f.code] ? '(%)' : ''}
-                  {profit.profitToday != null && (
+                  {profit.profitDate?.slice(5)} {profit.isEstimated ? '估算收益' : '收益'}
+                  {canShowDailyRate && (
                     <ArrowLeftRight className="size-3 opacity-70 ml-0.5 inline-block" strokeWidth={1.8} />
                   )}
                 </span>
                 {profit.profitToday != null ? (
                   <span
-                    className={`value ${
-                      masked ? '' : profit.profitToday > 0 ? 'up' : profit.profitToday < 0 ? 'down' : ''
-                    }`}
+                    className={cn('value', earningsClass(profit.profitToday, masked))}
                     style={{ display: 'inline-block' }}
                   >
-                    {masked ? (
-                      '******'
-                    ) : (
-                      <>
-                        {profit.profitToday > 0 ? '+' : profit.profitToday < 0 ? '-' : ''}
-                        {todayPercentModes?.[f.code]
-                          ? `${Math.abs(
-                              holding?.cost * holding?.share
-                                ? (profit.profitToday / (holding.cost * holding.share)) * 100
-                                : 0
-                            ).toFixed(2)}%`
-                          : `${formatMoney(Math.abs(profit.profitToday))}`}
-                      </>
-                    )}
+                    {masked
+                      ? '******'
+                      : canShowDailyRate && todayPercentModes?.[f.code]
+                        ? formatEarnings(profit.dailyRate, false, true)
+                        : formatEarnings(profit.profitToday)}
                   </span>
                 ) : (
                   <span className="value muted" style={{ display: 'inline-block' }}>
@@ -901,38 +884,34 @@ const FundCard = memo(function Index({
                   className="stat"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onPercentModeToggle?.(f.code);
+                    if (canShowHoldingRate) onPercentModeToggle?.(f.code);
                   }}
-                  title="点击切换金额/百分比"
-                  style={{ cursor: 'pointer', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}
+                  title={canShowHoldingRate ? '点击切换金额/百分比' : undefined}
+                  style={{
+                    cursor: canShowHoldingRate ? 'pointer' : 'default',
+                    flexDirection: 'column',
+                    gap: 4,
+                    alignItems: 'flex-end'
+                  }}
                 >
                   <span
                     className="label"
                     style={{ display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'flex-end' }}
                   >
-                    持有收益{percentModes?.[f.code] ? '(%)' : ''}
-                    <ArrowLeftRight className="size-3 opacity-70 ml-0.5 inline-block" strokeWidth={1.8} />
+                    {canShowHoldingRate && percentModes?.[f.code] ? '持有收益率' : '持有收益'}
+                    {canShowHoldingRate && (
+                      <ArrowLeftRight className="size-3 opacity-70 ml-0.5 inline-block" strokeWidth={1.8} />
+                    )}
                   </span>
                   <span
-                    className={`value ${
-                      masked ? '' : profit.profitTotal > 0 ? 'up' : profit.profitTotal < 0 ? 'down' : ''
-                    }`}
+                    className={cn('value', earningsClass(profit.profitTotal, masked))}
                     style={{ display: 'inline-block' }}
                   >
-                    {masked ? (
-                      '******'
-                    ) : (
-                      <>
-                        {profit.profitTotal > 0 ? '+' : profit.profitTotal < 0 ? '-' : ''}
-                        {percentModes?.[f.code]
-                          ? `${Math.abs(
-                              holding?.cost * holding?.share
-                                ? (profit.profitTotal / (holding.cost * holding.share)) * 100
-                                : 0
-                            ).toFixed(2)}%`
-                          : `${formatMoney(Math.abs(profit.profitTotal))}`}
-                      </>
-                    )}
+                    {masked
+                      ? '******'
+                      : canShowHoldingRate && percentModes?.[f.code]
+                        ? formatEarnings((profit.profitTotal / holdingCostAmount) * 100, false, true)
+                        : formatEarnings(profit.profitTotal)}
                   </span>
                 </div>
               )}
@@ -1105,7 +1084,7 @@ const FundCard = memo(function Index({
           <TabsList className="w-full flex">
             {hasHoldings && <TabsTrigger value="holdings">前10重仓</TabsTrigger>}
             <TabsTrigger value="trend">业绩走势</TabsTrigger>
-            {hasHoldingAmount && <TabsTrigger value="earnings">我的收益</TabsTrigger>}
+            {hasHoldingShare && <TabsTrigger value="earnings">我的收益</TabsTrigger>}
           </TabsList>
           {hasHoldings && (
             <TabsContent value="holdings" className="mt-3 outline-none">
@@ -1168,18 +1147,9 @@ const FundCard = memo(function Index({
               hideHeader
             />
           </TabsContent>
-          {hasHoldingAmount && (
+          {hasHoldingShare && (
             <TabsContent value="earnings" className="mt-3 outline-none">
-              {displayDailyEarningsSeries.length > 0 ? (
-                <FundDailyEarnings series={displayDailyEarningsSeries} theme={theme} masked={masked} />
-              ) : (
-                <Empty className="py-8 border-none bg-transparent">
-                  <EmptyHeader>
-                    <EmptyTitle>暂无收益数据</EmptyTitle>
-                    <EmptyDescription>该基金暂无历史收益记录</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
+              <FundDailyEarnings series={dailyEarningsSeries} theme={theme} masked={masked} />
             </TabsContent>
           )}
         </Tabs>
@@ -1273,7 +1243,7 @@ const FundCard = memo(function Index({
             transactions={profit ? transactions?.[f.code] || [] : []}
             theme={theme}
           />
-          {hasHoldingAmount && (
+          {hasHoldingShare && (
             <>
               <div
                 style={{ marginTop: 10, marginBottom: 8, cursor: 'pointer', userSelect: 'none' }}
@@ -1295,28 +1265,9 @@ const FundCard = memo(function Index({
                   </span>
                 </div>
               </div>
-              <AnimatePresence>
-                {!collapsedEarnings?.has(f.code) && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3, ease: 'easeInOut' }}
-                    style={{ overflow: 'hidden' }}
-                  >
-                    {displayDailyEarningsSeries.length > 0 ? (
-                      <FundDailyEarnings series={displayDailyEarningsSeries} theme={theme} masked={masked} />
-                    ) : (
-                      <Empty className="py-6 border-none bg-transparent">
-                        <EmptyHeader>
-                          <EmptyTitle className="text-sm">暂无收益数据</EmptyTitle>
-                          <EmptyDescription className="text-xs">该基金暂无历史收益记录</EmptyDescription>
-                        </EmptyHeader>
-                      </Empty>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {!collapsedEarnings?.has(f.code) && (
+                <FundDailyEarnings series={dailyEarningsSeries} theme={theme} masked={masked} />
+              )}
             </>
           )}
         </>

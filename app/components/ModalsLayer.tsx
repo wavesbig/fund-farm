@@ -91,6 +91,7 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
   const updateLogOpen = useModalStore((s) => s.updateLogOpen);
   const starGuideOpen = useModalStore((s) => s.starGuideOpen);
   const portfolioEarningsOpen = useModalStore((s) => s.portfolioEarningsOpen);
+  const portfolioEarningsScoped = useModalStore((s) => s.portfolioEarningsScoped);
   const sortSettingOpen = useModalStore((s) => s.sortSettingOpen);
   const allSectorsModalOpen = useModalStore((s) => s.allSectorsModalOpen);
   const aiConfigModalOpen = useModalStore((s) => s.aiConfigModalOpen);
@@ -167,7 +168,7 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
   const setAddFundToGroupOpen = (v: any) =>
     _ms({ addFundToGroupOpen: isFunction(v) ? v(_gs().addFundToGroupOpen) : v });
   const setPortfolioEarningsOpen = (v: any) =>
-    _ms({ portfolioEarningsOpen: isFunction(v) ? v(_gs().portfolioEarningsOpen) : v });
+    _ms({ portfolioEarningsOpen: isFunction(v) ? v(_gs().portfolioEarningsOpen) : v, portfolioEarningsScoped: false });
   const setSuccessModal = (v: any) => _ms({ successModal: isFunction(v) ? v(_gs().successModal) : v });
   const setFundDeleteConfirm = (v: any) => _ms({ fundDeleteConfirm: isFunction(v) ? v(_gs().fundDeleteConfirm) : v });
   const setFundDeleteBulkConfirm = (v: any) =>
@@ -304,7 +305,9 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
           <MyEarningsCalendarPage
             open={portfolioEarningsOpen}
             onOpenChange={setPortfolioEarningsOpen}
-            series={cb.current.portfolioDailySeries}
+            series={portfolioEarningsScoped ? cb.current.scopedDailySeries : cb.current.portfolioDailySeries}
+            scopedDaily={portfolioEarningsScoped ? cb.current.portfolioDailyScoped : cb.current.allDaily}
+            scopeLabel={portfolioEarningsScoped ? cb.current.portfolioEarningsScopeLabel : '全部组合'}
             masked={cb.current.maskAmounts}
             onGoHome={() => {
               setPortfolioEarningsOpen(false);

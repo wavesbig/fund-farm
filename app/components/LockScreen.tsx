@@ -2,8 +2,7 @@
 
 import * as React from 'react';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Lock, KeyRound, Eye, EyeOff, ShieldCheck, ArrowRight, Loader2, User } from 'lucide-react';
+import { Lock, KeyRound, Eye, EyeOff, ShieldCheck, ArrowRight, User } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { getStoredUsername } from '../lib/authClient';
 import { Button } from '@/components/ui/button';
@@ -79,45 +78,20 @@ export default function LockScreen() {
   };
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-5 overflow-hidden bg-[#0a2540]">
-      {/* 背景动态流光质感装饰 */}
-      <div className="absolute w-[500px] h-[500px] rounded-full bg-radial from-[#635bff]/20 to-transparent blur-3xl top-1/5 left-1/4 pointer-events-none" />
-      <div className="absolute w-[400px] h-[400px] rounded-full bg-radial from-[#00d4ff]/15 to-transparent blur-3xl bottom-1/5 right-1/4 pointer-events-none" />
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: 'easeOut' }}
-        className="glass card w-full max-w-[400px] p-8 relative rounded-xl shadow-[0_13px_27px_-5px_rgba(50,50,93,0.25),0_8px_16px_-8px_rgba(0,0,0,0.3)] border border-white/10 flex flex-col items-center bg-[#122b46]"
-      >
-        {/* 顶部锁头图标 */}
-        <div className="w-12 h-12 rounded-xl bg-primary/15 border border-primary/25 flex items-center justify-center mb-5 text-primary">
-          {isInitialized ? <Lock className="w-7 h-7" /> : <ShieldCheck className="w-7 h-7" />}
-        </div>
-
-        {/* 标题与描述 */}
-        <h2 className="text-xl font-bold mb-2 text-foreground text-center">
-          {isInitialized ? '安全访问锁' : '设置访问账号与密码'}
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center overflow-y-auto bg-background p-5">
+      <div className="my-auto flex w-full max-w-[400px] flex-col rounded-xl border bg-card p-6 sm:p-8">
+        <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold text-foreground">
+          {isInitialized ? <Lock size={20} /> : <ShieldCheck size={20} />}
+          {isInitialized ? '解锁养基场' : '设置访问账号与密码'}
         </h2>
-        <p className="text-xs text-center text-[var(--muted)] leading-relaxed mb-6">
-          {isInitialized
-            ? '持仓与资产隐私已加密保护，请输入账号密码解锁'
-            : '首次使用，请为养基场创建管理员账号与访问密码'}
+        <p className="mb-6 text-sm text-muted-foreground">
+          {isInitialized ? '登录后查看持仓与收益。' : '首次使用，请创建管理员账号与访问密码。'}
         </p>
-
-        {/* 错误提示 */}
-        <AnimatePresence>
-          {displayError && (
-            <motion.div
-              initial={{ opacity: 0, height: 0, marginBottom: 0 }}
-              animate={{ opacity: 1, height: 'auto', marginBottom: 16 }}
-              exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-              className="w-full bg-[var(--danger)]/15 border border-[var(--danger)]/30 text-[var(--danger)] px-3 py-2 rounded-xl text-xs text-center overflow-hidden"
-            >
-              {displayError}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {displayError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {displayError}
+          </p>
+        )}
 
         {/* 表单 */}
         <form onSubmit={handleSubmit} className="w-full flex flex-col gap-3.5">
@@ -133,9 +107,10 @@ export default function LockScreen() {
                 setUsername(e.target.value);
                 setLocalError('');
               }}
-              placeholder={isInitialized ? '请输入账号名 (默认 admin)' : '设置管理员账号 (默认 admin)'}
+              aria-label="账号名"
+              placeholder="账号名（默认 admin）"
               autoComplete="username"
-              className="w-full pl-9 pr-4 h-10 rounded-lg text-[16PX] md:text-sm bg-black/20 border-white/10"
+              className="w-full pl-9 pr-4 h-10 rounded-lg text-[16PX] md:text-sm bg-background border-border"
             />
           </div>
 
@@ -151,10 +126,11 @@ export default function LockScreen() {
                 setPassword(e.target.value);
                 setLocalError('');
               }}
-              placeholder={isInitialized ? '请输入访问密码...' : '设置管理员密码 (>=4位)'}
+              aria-label="访问密码"
+              placeholder={isInitialized ? '输入访问密码' : '设置访问密码（至少 4 位）'}
               autoComplete={isInitialized ? 'current-password' : 'new-password'}
               autoFocus
-              className="w-full pl-9 pr-10 h-10 rounded-lg text-[16PX] md:text-sm bg-black/20 border-white/10"
+              className="w-full pl-9 pr-10 h-10 rounded-lg text-[16PX] md:text-sm bg-background border-border"
             />
             <button
               type="button"
@@ -179,9 +155,10 @@ export default function LockScreen() {
                   setConfirmPassword(e.target.value);
                   setLocalError('');
                 }}
-                placeholder="请再次确认新密码"
+                aria-label="确认密码"
+                placeholder="再次输入访问密码"
                 autoComplete="new-password"
-                className="w-full pl-9 pr-10 h-10 rounded-lg text-[16PX] md:text-sm bg-black/20 border-white/10"
+                className="w-full pl-9 pr-10 h-10 rounded-lg text-[16PX] md:text-sm bg-background border-border"
               />
             </div>
           )}
@@ -203,10 +180,7 @@ export default function LockScreen() {
             className="w-full h-11 rounded-xl mt-1.5 font-semibold text-sm gap-2 cursor-pointer"
           >
             {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>验证中...</span>
-              </>
+              <span>验证中…</span>
             ) : (
               <>
                 <span>{isInitialized ? '解锁进入' : '完成设置并进入'}</span>
@@ -215,7 +189,7 @@ export default function LockScreen() {
             )}
           </Button>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useCallback, useLayoutEffect, useEffect } from 'react';
+import { useState, useCallback, useLayoutEffect } from 'react';
 import { storageStore } from '../stores';
 
 export interface UseThemeReturn {
@@ -29,28 +29,20 @@ function suppressThemeTransitions(action: () => void) {
   });
 }
 
-/**
- * 管理应用主题（dark/light）
- * - useLayoutEffect 在首帧前恢复，避免 SSR hydration 闪烁
- * - useEffect 同步到 document.documentElement 并持久化到 localStorage
- */
+/** 首屏主题由 layout 的内联脚本设置，只有主动切换主题时才持久化。 */
 export function useTheme(): UseThemeReturn {
   // 初始固定为 dark，避免 SSR 与客户端首屏不一致导致 hydration 报错
   const [theme, setTheme] = useState<string>('dark');
   const [showThemeTransition, setShowThemeTransition] = useState<boolean>(false);
 
   const handleThemeToggle = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark';
     suppressThemeTransitions(() => {
-      setTheme((t) => {
-        const next = t === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        try {
-          storageStore.setItem('theme', next);
-        } catch {}
-        return next;
-      });
+      document.documentElement.setAttribute('data-theme', next);
+      setTheme(next);
+      storageStore.setItem('theme', next);
     });
-  }, []);
+  }, [theme]);
 
   // 首帧前同步主题（与 layout 中脚本设置的 data-theme 一致），减少图标闪烁
   useLayoutEffect(() => {
@@ -67,14 +59,6 @@ export function useTheme(): UseThemeReturn {
       }
     } catch {}
   }, []);
-
-  // 主题变化时同步到 document 并持久化
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      storageStore.setItem('theme', theme);
-    } catch {}
-  }, [theme]);
 
   return { theme, showThemeTransition, setShowThemeTransition, handleThemeToggle };
 }

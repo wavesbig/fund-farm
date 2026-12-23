@@ -74,56 +74,46 @@ html[data-font-size='extra-large'] {
   /* Stripe / Söhne Typography: with OpenType ss01 & tabular numbers */
   --font-mono: -apple-system, BlinkMacSystemFont, "Söhne", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   
-  /* High-Contrast Obsidian / Deep Slate Dark Canvas (#0b0f19) */
-  --bg: #0b0f19;
-  --background: #0b0f19;
-  --foreground: #f8fafc;
-  --text: #f8fafc;
-  
-  /* Slate Surfaces (#111827 / #0f172a) */
-  --card: #111827;
-  --card-bg: #111827;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
-  
-  /* High-Voltage Interactive Indigo/Blurple (WCAG AA >= 4.9:1 with #ffffff) */
-  --primary: #5a5df0;
-  --primary-rgb: 90, 93, 240;
+  --bg: #101318;
+  --background: var(--bg);
+  --foreground: #edf1f5;
+  --text: var(--foreground);
+  --card: #191e25;
+  --card-bg: var(--card);
+  --card-foreground: var(--foreground);
+  --popover: #20262e;
+  --popover-foreground: var(--foreground);
+
+  --primary: #386ac4;
+  --primary-rgb: 56, 106, 196;
   --primary-foreground: #ffffff;
-  --accent: #5a5df0;
+  --accent: var(--primary);
   --accent-foreground: #ffffff;
-  
-  /* Financial status colors (Crisp, luminous, WCAG AAA > 7:1 contrast on dark slate) */
-  --success: #34d399;
-  --danger: #fb7185;
+  --portfolio-link: #9ebfff;
+  --success: #4cca9c;
+  --danger: #ff7d79;
   --destructive: #fb7185;
   --destructive-foreground: #ffffff;
   --warning: #fbbf24;
-  
-  /* High-Contrast Muted Hierarchy (Elevated for effortless dark mode readability) */
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted-bg: #1e293b;
-  --muted: #e2e8f0;
-  --muted-foreground: #cbd5e1;
-  --accent-bg: #1e293b;
-  
-  /* Borders & Inputs */
-  --border: rgba(255, 255, 255, 0.1);
-  --input: #1e293b;
-  --ring: #5a5df0;
+  --secondary: #252c36;
+  --secondary-foreground: var(--foreground);
+  --muted-bg: var(--secondary);
+  --muted: #bcc6d1;
+  --muted-foreground: #a2adba;
+  --accent-bg: var(--secondary);
+
+  --border: #303741;
+  --input: #2c343e;
+  --ring: #6897eb;
   --radius: 0.5rem;
-  --header-bg: #0f172a;
-  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.25);
-  --shadow-dropdown: 0 13px 27px -5px rgba(0, 0, 0, 0.35), 0 8px 16px -8px rgba(0, 0, 0, 0.3);
-  --shadow-header: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-  
-  /* Table & Grids */
-  --table-pinned-header-bg: #0f172a;
-  --table-row-hover-bg: #1c2638;
-  --table-row-alt-bg: #131c2e;
-  
+  --header-bg: var(--card);
+  --shadow-card: none;
+  --shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.24);
+  --shadow-header: none;
+  --table-pinned-header-bg: #1f252e;
+  --table-row-hover-bg: #252e3a;
+  --table-row-alt-bg: #1b2028;
+
   /* Charts */
   --chart-1: #6366f1;
   --chart-2: #00d4ff;
@@ -145,53 +135,14 @@ html[data-font-size='extra-large'] {
   --dialog-overlay: rgba(11, 15, 25, 0.75);
   --tabs-list-bg: rgba(255, 255, 255, 0.08);
   --tabs-list-border: transparent;
-  --tabs-trigger-active-bg: #6366f1;
-  --tabs-trigger-active-text: #ffffff;
+  --tabs-trigger-active-bg: var(--card);
+  --tabs-trigger-active-text: var(--portfolio-link);
   --switch-thumb: #ffffff;
-  
-  /* 我的收益 Drawer */
-  --my-earnings-hero-text: var(--foreground);
-  --my-earnings-hero-muted: #94a3b8;
-  --my-earnings-card-bg: #111827;
-  --my-earnings-calendar-card-bg: rgba(99, 102, 241, 0.1);
-  --my-earnings-card-border: var(--border);
-  --my-earnings-card-shadow: 0 13px 27px -5px rgba(0, 0, 0, 0.35), 0 8px 16px -8px rgba(0, 0, 0, 0.3);
-  --my-earnings-calendar-accent: var(--primary);
-  --my-earnings-cell-faint: var(--muted-foreground);
-  --my-earnings-pill-bg: rgba(99, 102, 241, 0.15);
-  --my-earnings-selected-bg: var(--primary);
-  --my-earnings-selected-fg: #ffffff;
-  --my-earnings-selected-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
-  --my-earnings-dot-on-selected: #ffffff;
-  --my-earnings-hint-icon: var(--muted);
-  --my-earnings-card-fg: var(--card-foreground);
-  --my-earnings-cta-bg: var(--card);
-  --my-earnings-cta-text: var(--primary);
-  --my-earnings-cta-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-  --my-earnings-illu-opacity: 0.9;
-  --my-earnings-illu-bar-front-start: #6366f1;
-  --my-earnings-illu-bar-front-end: #00d4ff;
-  --my-earnings-illu-bar-side-start: #4434d4;
-  --my-earnings-illu-bar-side-end: #2e2b8c;
-  --my-earnings-illu-arrow-start: #6366f1;
-  --my-earnings-illu-arrow-mid: #7f77ff;
-  --my-earnings-illu-arrow-end: #00d4ff;
-  --my-earnings-illu-glow-start: #6366f1;
-  --my-earnings-illu-glow-end: #0b0f19;
-  --my-earnings-illu-particle: #00d4ff;
-  --my-earnings-illu-small-top: #4434d4;
-  --my-earnings-illu-mid-top: #6366f1;
-  --my-earnings-illu-large-top: #7f77ff;
-  --my-earnings-illu-stroke-soft: #00d4ff;
-  --my-earnings-illu-stroke-strong: #6366f1;
-  --my-earnings-illu-highlight: #a39eff;
-  --my-earnings-illu-baseline: #6366f1;
 }
 
-/* 亮色主题：高对比度 Slate 画布 (#f1f5f9) + 纯白立体卡片 (#ffffff) + 深邃黑墨水 (#0f172a) */
 [data-theme='light'] {
-  --bg: #f1f5f9;
-  --background: #f1f5f9;
+  --bg: #f5f6f8;
+  --background: var(--bg);
   --foreground: #0f172a;
   --text: #0f172a;
   
@@ -201,34 +152,35 @@ html[data-font-size='extra-large'] {
   --popover: #ffffff;
   --popover-foreground: #0f172a;
   
-  --primary: #4f46e5;
-  --primary-rgb: 79, 70, 229;
+  --primary: #2258ab;
+  --primary-rgb: 34, 88, 171;
+  --portfolio-link: var(--primary);
   --primary-foreground: #ffffff;
-  --accent: #4f46e5;
+  --accent: var(--primary);
   --accent-foreground: #0f172a;
   
   --secondary: #e2e8f0;
   --secondary-foreground: #0f172a;
   --muted-bg: #f1f5f9;
   --muted: #64748b;
-  --muted-foreground: #475569;
+  --muted-foreground: #586675;
   --accent-bg: #f1f5f9;
   
   /* Financial status colors (高饱满度金融红绿，白色卡片上清晰沉稳) */
-  --success: #16a34a;
-  --danger: #dc2626;
+  --success: #087b5c;
+  --danger: #c9363e;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --warning: #d97706;
   
   --border: #e2e8f0;
   --input: #cbd5e1;
-  --ring: #4f46e5;
+  --ring: var(--primary);
   --radius: 0.5rem;
   --header-bg: #ffffff;
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow-card: none;
   --shadow-dropdown: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.06);
-  --shadow-header: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-header: none;
   
   --table-pinned-header-bg: #f8fafc;
   --table-row-hover-bg: #f1f5f9;
@@ -254,36 +206,8 @@ html[data-font-size='extra-large'] {
   --tabs-list-bg: #e2e8f0;
   --tabs-list-border: transparent;
   --tabs-trigger-active-bg: #ffffff;
-  --tabs-trigger-active-text: #4f46e5;
+  --tabs-trigger-active-text: var(--primary);
   --switch-thumb: #ffffff;
-  
-  --my-earnings-hero-text: var(--foreground);
-  --my-earnings-hero-muted: #475569;
-  --my-earnings-card-bg: #ffffff;
-  --my-earnings-calendar-card-bg: rgba(79, 70, 229, 0.06);
-  --my-earnings-card-border: #e2e8f0;
-  --my-earnings-card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
-  --my-earnings-pill-bg: #f1f5f9;
-  --my-earnings-selected-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
-  --my-earnings-cta-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --my-earnings-illu-opacity: 0.85;
-  --my-earnings-illu-bar-front-start: #4f46e5;
-  --my-earnings-illu-bar-front-end: #0284c7;
-  --my-earnings-illu-bar-side-start: #3730a3;
-  --my-earnings-illu-bar-side-end: #e0e7ff;
-  --my-earnings-illu-arrow-start: #3730a3;
-  --my-earnings-illu-arrow-mid: #4f46e5;
-  --my-earnings-illu-arrow-end: #0284c7;
-  --my-earnings-illu-glow-start: #4f46e5;
-  --my-earnings-illu-glow-end: #f1f5f9;
-  --my-earnings-illu-particle: #4f46e5;
-  --my-earnings-illu-small-top: #3730a3;
-  --my-earnings-illu-mid-top: #4f46e5;
-  --my-earnings-illu-large-top: #6366f1;
-  --my-earnings-illu-stroke-soft: #0284c7;
-  --my-earnings-illu-stroke-strong: #4f46e5;
-  --my-earnings-illu-highlight: #6366f1;
-  --my-earnings-illu-baseline: #4f46e5;
 }
 
 * {
@@ -333,37 +257,11 @@ body {
   letter-spacing: -0.015em;
 }
 
-/* 环境微光网格背景 */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 80% 50% at 50% -10%,
-      rgba(99, 102, 241, 0.08) 0%,
-      rgba(14, 165, 233, 0.025) 40%,
-      transparent 70%
-    );
-}
-
-[data-theme='light'] body::before {
-  background:
-    radial-gradient(
-      ellipse 80% 50% at 50% -10%,
-      rgba(79, 70, 229, 0.04) 0%,
-      rgba(14, 165, 233, 0.015) 40%,
-      transparent 65%
-    );
-}
-
 .container {
   max-width: 100%;
   width: 1200px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 12px 24px 24px;
   /* 隐藏 y 轴滚动条，保留滚动能力 */
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -423,20 +321,6 @@ body::before {
   box-shadow: var(--shadow-card);
 }
 
-@media (hover: hover) and (min-width: 641px) {
-  .glass.card {
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .glass.card:hover {
-    border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
-    box-shadow: 0 4px 12px -2px rgba(50, 50, 93, 0.12), 0 2px 4px -1px rgba(0, 0, 0, 0.08);
-  }
-  [data-theme='light'] .glass.card:hover {
-    border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
-    box-shadow: 0 4px 10px -2px rgba(50, 50, 93, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  }
-}
-
 /* 亮色主题：按钮样式适配 */
 [data-theme='light'] .button {
   background: var(--primary);
@@ -487,10 +371,6 @@ body::before {
 /* 亮色主题：GitHub 图标加深，提升在浅色背景上的可见度 */
 [data-theme='light'] .github-icon-wrap img {
   filter: brightness(0.2);
-}
-
-[data-theme='light'] .icon-button[aria-busy='true'] {
-  box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.2);
 }
 
 [data-theme='light'] .badge {
@@ -789,8 +669,6 @@ body::before {
   background: var(--header-bg);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-header);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 [data-theme='light'] .navbar {
@@ -1840,6 +1718,7 @@ html::-webkit-scrollbar-thumb:active,
 
   .mobile-fund-table .table-header-row {
     display: grid;
+    padding-right: 0 !important;
     /* grid-template-columns 由 MobileFundTable 根据当前列顺序动态设置 */
     padding-top: 0 !important;
     padding-bottom: 0 !important;
@@ -1860,6 +1739,22 @@ html::-webkit-scrollbar-thumb:active,
     word-break: keep-all !important;
   }
 
+  .mobile-fund-table-header .profit-header {
+    position: relative;
+    font-size: 12px;
+  }
+
+  .mobile-fund-table-header .column-sort-icon {
+    font-size: 9px;
+  }
+
+  .mobile-fund-table-header .profit-header .column-sort-icon {
+    position: absolute;
+    right: 37px;
+    bottom: 0;
+    font-size: 7px;
+  }
+
   /* 移动端表格行：长按进批量/排序时尽量避免系统文字选择与 iOS 放大镜/呼出菜单（兼容 WebKit / Chromium） */
   .mobile-fund-table .table-row-wrapper,
   .mobile-fund-table .table-row-wrapper *,
@@ -1874,6 +1769,7 @@ html::-webkit-scrollbar-thumb:active,
   }
 
   .mobile-fund-table .table-row {
+    padding-right: 0 !important;
     grid-template-areas: unset;
     gap: 12px;
     padding-top: 0 !important;
@@ -2124,20 +2020,221 @@ html::-webkit-scrollbar-thumb:active,
   color: var(--success);
 }
 
+.market-index-accordion {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.index-quotes,
+.index-quote {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.index-quotes {
+  gap: clamp(16px, 3vw, 44px);
+  font-variant-numeric: tabular-nums;
+}
+
+.index-quote strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 1120px) {
+  .index-quote:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (max-width: 840px) {
+  .index-quote:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .index-quote:nth-child(n + 2) {
+    display: none;
+  }
+}
+
 .filter-bar {
-  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   position: sticky;
   z-index: 40;
   background: var(--bg);
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+  padding: 6px 0;
 }
 
-[data-theme='light'] .filter-bar {
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.05);
+.group-summary-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  padding: 12px 22px 18px;
+  background: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+
+.portfolio-toolbar,
+.portfolio-toolbar button,
+.portfolio-label {
+  display: flex;
+  align-items: center;
+}
+
+.portfolio-toolbar {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.group-summary-card button:enabled {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.portfolio-toolbar button {
+  flex-shrink: 0;
+  min-height: 32px;
+  min-width: 32px;
+  justify-content: center;
+  color: var(--muted-foreground);
+  border-radius: 6px;
+}
+
+.portfolio-toolbar .portfolio-details {
+  margin-left: auto;
+  padding: 0 6px;
+  gap: 3px;
+  color: var(--portfolio-link);
+  font-weight: 500;
+}
+
+.portfolio-session {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  margin-left: 12px;
+}
+
+.portfolio-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.portfolio-metric,
+.portfolio-asset {
+  min-width: 0;
+  text-align: left;
+}
+
+.portfolio-asset {
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.portfolio-metric {
+  padding-left: clamp(12px, 2vw, 28px);
+  border-left: 1px solid var(--border);
+}
+
+.portfolio-label,
+.portfolio-caption {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.portfolio-caption {
+  display: block;
+  font-size: 12px;
+}
+
+.portfolio-value {
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.portfolio-toolbar [aria-pressed='true'] {
+  color: var(--portfolio-link);
+}
+
+@media (hover: hover) {
+  .portfolio-toolbar button:hover {
+    background: var(--muted-bg);
+  }
+
+  .portfolio-metric:enabled:hover .portfolio-label {
+    color: var(--text);
+  }
+}
+
+@media (max-width: 900px) {
+  .portfolio-metrics {
+    gap: 10px;
+  }
+  .portfolio-metric {
+    padding-left: 10px;
+  }
+  .portfolio-caption {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .group-summary-card {
+    padding: 8px 12px 12px;
+    margin-bottom: 10px;
+  }
+  .portfolio-toolbar {
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .portfolio-toolbar > span:first-child {
+    max-width: 42%;
+  }
+  .portfolio-toolbar .portfolio-session {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    font-size: 12px;
+  }
+  .portfolio-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .portfolio-asset {
+    grid-column: span 2;
+  }
+  .portfolio-metric:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .portfolio-metric {
+    border: none;
+    padding: 0;
+  }
+  .portfolio-label {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .portfolio-caption {
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .portfolio-value {
+    line-height: 28px;
+  }
 }
 
 .group-summary-sticky {
@@ -2152,40 +2249,30 @@ html::-webkit-scrollbar-thumb:active,
 }
 
 @media (max-width: 640px) {
-  .filter-bar {
-    position: sticky;
-    z-index: 40;
-    width: 100%;
-    margin: 0 0 8px 0;
-    padding: 6px 0;
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    align-items: stretch !important;
+  .filter-bar:has(.sort-items [aria-haspopup='menu']) {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
   }
-
-  [data-theme='light'] .filter-bar {
-    background: var(--bg);
+  .filter-bar:has(.sort-items [aria-haspopup='menu']) .sort-group {
+    gap: 4px !important;
   }
-
-  .tabs {
-    width: 100%;
-    justify-content: flex-start;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
-    padding: 3px;
+  .filter-bar .sort-items [aria-haspopup='menu'] {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
   }
-
-  .tab {
-    padding: 0 10px;
+  .filter-bar .sort-items [aria-haspopup='menu'] > :not(:first-child) {
+    display: none;
+  }
+  .filter-bar .tab {
+    padding-inline: 5px;
     font-size: 13px;
-    height: 30px;
-    line-height: 30px;
   }
-
-  [data-theme='light'] .tabs {
-    background: rgba(10, 37, 64, 0.05);
+  .filter-bar .tabs-container {
+    gap: 2px;
   }
 
   .group-summary-sticky {
@@ -2205,6 +2292,25 @@ html::-webkit-scrollbar-thumb:active,
   }
 }
 
+@media (max-width: 360px) {
+  .filter-bar .tabs {
+    gap: 1px;
+  }
+  .filter-bar .tab {
+    padding-inline: 3px;
+  }
+  .filter-bar .tab-capsule {
+    padding: 2px;
+    gap: 0;
+  }
+  .filter-bar .tab-capsule-item {
+    width: 25px;
+  }
+  .mobile-fund-table .name-cell .updated-indicator {
+    display: none;
+  }
+}
+
 /* 禁止移动端输入框自动缩放（Safari 防缩放规范：计算字号 >= 16PX 且使用大写 PX 防转换） */
 @media (max-width: 640px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
@@ -2217,60 +2323,27 @@ html::-webkit-scrollbar-thumb:active,
 }
 
 .tab {
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  height: 36px;
+  border-bottom: 2px solid transparent;
   color: var(--muted-foreground);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
-  height: 32px;
-  line-height: 32px;
-  display: inline-flex;
-  align-items: center;
   user-select: none;
 }
 
-@media (min-width: 641px) and (hover: hover) {
+.tab.active {
+  color: var(--foreground);
+  border-bottom-color: var(--portfolio-link);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
   .tab:hover {
     color: var(--foreground);
-    background: rgba(255, 255, 255, 0.06);
-  }
-  [data-theme='light'] .tab:hover {
-    color: var(--foreground);
-    background: rgba(10, 37, 64, 0.04);
-  }
-}
-
-.tab.active {
-  background: #1e293b;
-  color: #f8fafc;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-
-[data-theme='light'] .tab.active {
-  background: #ffffff;
-  color: var(--foreground);
-  font-weight: 600;
-  border: 1px solid rgba(10, 37, 64, 0.08);
-  box-shadow: 0 1px 3px rgba(50, 50, 93, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-@media (hover: none), (max-width: 640px) {
-  .tab.active,
-  .tab.active:hover {
-    background: #1e293b;
-    color: #f8fafc;
-  }
-  [data-theme='light'] .tab.active,
-  [data-theme='light'] .tab.active:hover {
-    background: #ffffff;
-    color: var(--foreground);
-    border: 1px solid rgba(10, 37, 64, 0.08);
   }
 }
 
@@ -2431,495 +2504,310 @@ html::-webkit-scrollbar-thumb:active,
   -webkit-overflow-scrolling: touch;
 }
 
-/* 我的收益：底部 Drawer（vaul），内容区滚动与主题变量 */
+/* 我的收益 */
 .my-earnings-drawer-content {
-  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100% - 24px));
+  max-width: none;
+  height: min(690px, 92dvh);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.my-earnings-header {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
 }
 
 .my-earnings-drawer-inner {
-  color: var(--text);
-}
-
-.my-earnings-drawer-scroll {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-.my-earnings-drawer-scroll::-webkit-scrollbar {
-  display: none; /* Chrome, Safari and Opera */
-}
-
-.my-earnings-drawer-scroll .my-earnings-year-list {
-  max-height: none;
-  overflow: visible;
-}
-
-/* 与 MobileFundCardDrawer 一致：主标题在 DrawerHeader；以下为年月/视图上下文 */
-.my-earnings-context-header {
-  margin: 16px 0 0 0;
-}
-
-.my-earnings-title-row.my-earnings-period-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  position: relative;
-  padding-left: 0;
-}
-
-.my-earnings-period-row-single {
-  justify-content: center;
-}
-
-.my-earnings-period-label {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-}
-
-.my-earnings-period-nav-btn {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
-  color: var(--text);
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    opacity 0.2s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.my-earnings-period-nav-btn:hover {
-  background: color-mix(in srgb, var(--foreground) 10%, transparent);
-}
-
-.my-earnings-period-nav-btn:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.my-earnings-period-nav-btn:active {
-  opacity: 0.88;
-}
-
-.my-earnings-period-nav-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
-  pointer-events: none;
-}
-
-.my-earnings-context-title {
-  margin-top: 15px;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text);
-}
-
-.my-earnings-swipe-wrap {
-  margin-bottom: 16px;
-}
-
-.my-earnings-calendar-card {
-  background: var(--my-earnings-calendar-card-bg);
-  border: 1px solid var(--my-earnings-card-border);
-  border-radius: 28px;
-  padding: 18px 14px 10px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.my-earnings-rank-card {
-  min-height: 198px;
-}
-
-.my-earnings-rank-heading {
-  min-width: 0;
-}
-
-.my-earnings-rank-illustration {
-  flex: 0 0 118px;
-  width: 118px;
-  height: 80px;
-  margin-left: auto;
-  pointer-events: none;
-  opacity: var(--my-earnings-illu-opacity);
-}
-
-@media (max-width: 640px) {
-  .my-earnings-rank-card {
-    min-height: 190px;
-  }
-
-  .my-earnings-rank-heading {
-    gap: 10px;
-  }
-
-  .my-earnings-rank-illustration {
-    flex-basis: 92px;
-    width: 92px;
-    height: 62px;
-  }
-}
-
-.my-earnings-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--my-earnings-calendar-accent);
-  margin-bottom: 10px;
-}
-
-.my-earnings-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-}
-
-.my-earnings-cell {
-  position: relative;
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.my-earnings-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.my-earnings-tabs button,
+.my-earnings-period button,
+.my-earnings-detail-link {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 52px;
-  padding: 4px 2px 6px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--my-earnings-calendar-accent);
-  cursor: default;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
+  gap: 5px;
+  color: var(--muted-foreground);
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.my-earnings-cell-outside {
-  color: var(--my-earnings-cell-faint);
+.my-earnings-tabs button {
+  flex: 1;
+  height: 44px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+
+.my-earnings-tabs button[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.my-earnings-period {
+  display: flex;
+  align-items: center;
+  margin: 10px 0;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.my-earnings-period > button {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+
+.my-earnings-period > button:first-child {
+  margin-left: -9px;
+}
+
+.my-earnings-period button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.my-earnings-mode {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.my-earnings-mode button {
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+.my-earnings-mode button[aria-pressed='true'] {
+  color: var(--portfolio-link);
+  font-weight: 600;
+}
+
+.my-earnings-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.my-earnings-summary:first-child {
+  padding-top: 20px;
+}
+
+.my-earnings-summary dt,
+.my-earnings-note,
+.my-earnings-table small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.my-earnings-summary dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.my-earnings-note {
+  padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.my-earnings-scroll {
+  flex: 1;
+  min-height: 140px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.my-earnings-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.my-earnings-table th,
+.my-earnings-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.my-earnings-table :is(th, td):first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.my-earnings-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--table-pinned-header-bg);
+  color: var(--muted-foreground);
+  font-size: 12px;
   font-weight: 500;
 }
 
-.my-earnings-cell-selected:not(:disabled) {
-  background: var(--my-earnings-selected-bg);
-  color: var(--my-earnings-selected-fg);
-  box-shadow: var(--my-earnings-selected-shadow);
-}
-
-.my-earnings-cell-selected:not(:disabled) .my-earnings-dot {
-  background: var(--my-earnings-dot-on-selected);
-}
-
-/* 按日视图：格内收益数字（正负着色与全站涨跌一致；字号由 FitText 在 10px～min 间缩放） */
-.my-earnings-cell-earnings {
+.my-earnings-table small {
   display: block;
-  max-width: 100%;
-  padding: 0 1px;
-  overflow: hidden;
+}
+
+.my-earnings-table .my-earnings-bar-column {
+  width: 24%;
   text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.15;
 }
 
-.my-earnings-drawer-content .my-earnings-cell-earnings.up {
-  color: var(--danger);
+.my-earnings-bar {
+  position: relative;
+  height: 16px;
 }
 
-.my-earnings-drawer-content .my-earnings-cell-earnings.down {
-  color: var(--success);
+.my-earnings-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  border-left: 1px solid var(--border);
 }
 
-.my-earnings-cell-earnings-zero {
+.my-earnings-bar span {
+  position: absolute;
+  top: 4px;
+  height: 8px;
+  background: currentColor;
+}
+
+.my-earnings-bar span.up {
+  left: 50%;
+}
+
+.my-earnings-bar span.down {
+  right: 50%;
+}
+
+.my-earnings-detail-link {
+  min-height: 40px;
+  margin: -8px 0;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.my-earnings-detail-link svg {
   color: var(--muted-foreground);
 }
 
-.my-earnings-cell-earnings-empty {
-  color: var(--muted-foreground);
-  font-weight: 600;
-  opacity: 0.75;
+.my-earnings-calendar-cell {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 5px;
+  padding: 0;
+  transition: none;
 }
 
-.my-earnings-cell-selected:not(:disabled) .my-earnings-cell-num {
-  color: var(--my-earnings-selected-fg);
-}
-
-.my-earnings-cell-selected:not(:disabled) .my-earnings-cell-earnings.up {
-  color: #fecaca;
-}
-
-.my-earnings-cell-selected:not(:disabled) .my-earnings-cell-earnings.down {
-  color: #a7f3d0;
-}
-
-.my-earnings-cell-selected:not(:disabled) .my-earnings-cell-earnings-zero,
-.my-earnings-cell-selected:not(:disabled) .my-earnings-cell-earnings-empty {
-  color: rgba(255, 255, 255, 0.82);
+.my-earnings-calendar-cell > span {
   opacity: 1;
 }
 
-.my-earnings-dot {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: var(--my-earnings-calendar-accent);
-}
-
-.my-earnings-dot-month {
-  position: static;
-  margin: 2px auto 0;
-}
-
-.my-earnings-cell-num {
-  line-height: 1.2;
-}
-
-.my-earnings-card-hint {
-  display: flex;
-  justify-content: center;
-  padding-top: 6px;
-  margin-top: 4px;
-}
-
-.my-earnings-card-hint-icon {
-  color: var(--my-earnings-hint-icon);
-  opacity: 0.85;
-}
-
-.my-earnings-month-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px 8px;
-  padding: 4px 0 8px;
-  min-width: 0;
-}
-
-.my-earnings-month-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  min-width: 0;
-  text-align: center;
-  min-height: 64px;
-  padding: 8px 4px;
-  border-radius: 14px;
-  background: var(--my-earnings-pill-bg);
-  border: 1px solid color-mix(in srgb, var(--my-earnings-card-border) 70%, transparent);
-}
-
-/* 未到月份：仅月份标题，在格内垂直居中 */
-.my-earnings-month-cell:has(> :only-child) {
-  justify-content: center;
-}
-
-.my-earnings-month-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--my-earnings-calendar-accent);
-}
-
-/* align-self: stretch + min-width:0 让 FitText 占满格宽，大数字时才能按容器缩小字号 */
-.my-earnings-month-value {
-  align-self: stretch;
-  margin-top: 6px;
-  min-width: 0;
-  max-width: 100%;
-  text-align: center;
+.my-earnings-calendar-cell > span:first-child {
+  color: var(--text);
   font-size: 14px;
-  font-weight: 600;
-  color: var(--my-earnings-card-fg);
 }
 
-.my-earnings-drawer-content .my-earnings-month-value.up {
-  color: var(--danger);
-}
-
-.my-earnings-drawer-content .my-earnings-month-value.down {
-  color: var(--success);
-}
-
-.my-earnings-year-list {
-  max-height: min(48vh, 320px);
-  overflow-y: auto;
-  padding: 8px 4px 12px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.my-earnings-year-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 14px 12px;
-  margin-bottom: 8px;
-  border-radius: 14px;
-  background: var(--my-earnings-pill-bg);
-  border: 1px solid color-mix(in srgb, var(--my-earnings-card-border) 70%, transparent);
-}
-
-.my-earnings-year-label {
-  flex-shrink: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--my-earnings-calendar-accent);
-}
-
-.my-earnings-year-amount {
-  min-width: 0;
-  flex: 1 1 0%;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--my-earnings-card-fg);
-}
-
-.my-earnings-drawer-content .my-earnings-year-amount.up {
-  color: var(--danger);
-}
-
-.my-earnings-drawer-content .my-earnings-year-amount.down {
-  color: var(--success);
-}
-
-.my-earnings-year-empty {
-  text-align: center;
+.my-earnings-calendar-cell:disabled {
   color: var(--muted-foreground);
-  font-size: 14px;
-  padding: 24px 8px;
-  margin: 0;
+  opacity: 0.75;
 }
 
-.my-earnings-detail {
-  padding: 16px 4px 8px;
-  text-align: center;
+.my-earnings-calendar-cell:is(.up, .down) {
+  background: color-mix(in srgb, currentColor 9%, var(--card));
 }
 
-/* 统计区在日历上方时的留白（与 period 行、日历卡片衔接） */
-.my-earnings-detail-summary-top {
-  padding-top: 0;
-  padding-bottom: 4px;
-  margin-bottom: 8px;
-}
-
-.my-earnings-detail-label {
-  font-size: 14px;
-  color: var(--my-earnings-hero-muted);
-  margin-bottom: 8px;
-}
-
-.my-earnings-detail-value {
-  max-width: 100%;
-  margin-left: auto;
-  margin-right: auto;
-  text-align: center;
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--my-earnings-hero-text);
-}
-
-.my-earnings-drawer-content .my-earnings-detail-value.up {
-  color: var(--danger);
-}
-
-.my-earnings-drawer-content .my-earnings-detail-value.down {
-  color: var(--success);
-}
-
-.my-earnings-detail-desc {
-  font-size: 14px;
-  color: var(--my-earnings-hero-muted);
-  margin: 0;
-}
-
-.my-earnings-detail-muted {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--my-earnings-hero-muted);
+.my-earnings-calendar-cell.is-today {
+  outline: 1px solid var(--primary);
+  outline-offset: -1px;
 }
 
 .my-earnings-empty {
-  text-align: center;
-  padding: 32px 12px 24px;
-}
-
-.my-earnings-empty-title {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--my-earnings-hero-text);
-}
-
-.my-earnings-empty-desc {
-  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 12px;
+  color: var(--muted-foreground);
   font-size: 14px;
-  line-height: 1.55;
-  color: var(--my-earnings-hero-muted);
+  text-align: center;
 }
 
-.my-earnings-primary-btn {
-  margin-top: 22px;
-  width: 100%;
-  max-width: 280px;
-  padding: 14px 20px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--my-earnings-cta-text);
-  background: var(--my-earnings-cta-bg);
-  cursor: pointer;
-  box-shadow: var(--my-earnings-cta-shadow);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
+@media (hover: hover) {
+  .my-earnings-period button:enabled:hover,
+  .my-earnings-table tbody tr:has(button):hover {
+    background: var(--table-row-hover-bg);
+  }
 }
 
-.my-earnings-primary-btn:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-.my-earnings-primary-btn:hover {
-  opacity: 0.92;
-}
-
-.my-earnings-primary-btn:active {
-  opacity: 0.82;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .my-earnings-drawer-content .my-earnings-period-nav-btn,
-  .my-earnings-drawer-content .my-earnings-cell,
-  .my-earnings-drawer-content .trend-range-btn,
-  .my-earnings-drawer-content .my-earnings-primary-btn {
-    transition: none;
+@media (max-width: 640px) {
+  .my-earnings-drawer-content {
+    width: 100%;
   }
 
-  .my-earnings-primary-btn:active {
-    transform: none;
+  .my-earnings-header {
+    padding: 8px 14px;
+  }
+
+  .my-earnings-drawer-inner {
+    padding: 0 14px;
+  }
+
+  .my-earnings-summary dd {
+    font-size: 16px;
+  }
+
+  .my-earnings-table th,
+  .my-earnings-table td {
+    padding: 10px 4px;
+  }
+
+  .my-earnings-table .my-earnings-bar-column {
+    width: 16%;
+  }
+
+  .my-earnings-detail-link {
+    gap: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  .my-earnings-table .my-earnings-bar-column {
+    display: none;
   }
 }
 
@@ -2940,7 +2828,7 @@ html::-webkit-scrollbar-thumb:active,
   }
 }
 
-/* iOS 风格：悬浮式毛玻璃底栏（Portal 挂 body + fixed 贴视口底，不随页面滚动） */
+/* 固定底栏 */
 .mobile-bottom-nav-shell {
   position: fixed;
   /* 相对初始包含块（视口）锚定底部，避免随文档滚动 */
@@ -2956,7 +2844,9 @@ html::-webkit-scrollbar-thumb:active,
   justify-content: center;
   align-items: flex-end;
   pointer-events: none;
-  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--card);
+  border-top: 1px solid var(--border);
   box-sizing: border-box;
   /* 提升合成层，减少 iOS/WebKit 下 fixed 随滚动错位 */
   transform: translateZ(0);
@@ -2967,34 +2857,20 @@ html::-webkit-scrollbar-thumb:active,
 
 .mobile-bottom-nav-bar {
   pointer-events: auto;
-  width: fit-content;
-  max-width: min(400px, calc(100% - 32px));
+  width: 100%;
+  max-width: 460px;
   margin-inline: auto;
-  border-radius: 12px;
   padding: 4px;
-  box-sizing: border-box;
-  background: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: 0 13px 27px -5px rgba(50, 50, 93, 0.25), 0 8px 16px -8px rgba(0, 0, 0, 0.3);
-}
-
-[data-theme='light'] .mobile-bottom-nav-bar {
-  background: #ffffff;
-  border: 1px solid var(--border);
-  box-shadow: 0 13px 27px -5px rgba(50, 50, 93, 0.12), 0 8px 16px -8px rgba(0, 0, 0, 0.08);
 }
 
 .mobile-bottom-nav-track {
   display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 2px;
-  width: fit-content;
+  width: 100%;
 }
 
 .mobile-bottom-nav-tab {
   position: relative;
-  flex: 0 0 auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3027,13 +2903,8 @@ html::-webkit-scrollbar-thumb:active,
 }
 
 .mobile-bottom-nav-tab.is-active {
-  color: var(--primary);
-  background: rgba(99, 91, 255, 0.12);
+  color: var(--portfolio-link);
   font-weight: 600;
-}
-
-[data-theme='light'] .mobile-bottom-nav-tab.is-active {
-  background: rgba(99, 91, 255, 0.08);
 }
 
 .mobile-bottom-nav-tab-inner {
@@ -3335,39 +3206,19 @@ html::-webkit-scrollbar-thumb:active,
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
 }
 
-/* Drawer 内容玻璃拟态：与 Dialog 统一的毛玻璃效果（更通透） */
-.drawer-content-theme {
-  background: transparent;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-color: var(--border);
-}
-
-[data-theme='light'] .drawer-content-theme {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-color: var(--border);
-}
-
-/* shadcn Dialog：符合项目规范(ui-ux-pro-max)，适配亮/暗主题，略微玻璃拟态 */
+/* 详情与收益面板采用实色底，避免底层行情更新透出。 */
+.drawer-content-theme,
 [data-slot='dialog-content'] {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-[data-theme='light'] [data-slot='dialog-content'] {
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--card);
+  border-color: var(--border);
 }
 
 .dialog-content-shadow {
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), 0 10px 20px -5px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-dropdown);
 }
 
-[data-theme='light'] .dialog-content-shadow {
-  box-shadow: 0 13px 27px -5px rgba(50, 50, 93, 0.15), 0 8px 16px -8px rgba(0, 0, 0, 0.1);
+.animate-pulse {
+  animation: none;
 }
 
 [data-slot='dialog-content'] [data-slot='dialog-close'] {
@@ -4017,84 +3868,10 @@ html::-webkit-scrollbar-thumb:active,
 .spin {
   animation: spin 0.8s linear infinite;
 }
-.icon-button[aria-busy='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
-  cursor: default;
-}
-
-/* 刷新按钮外圈进度条 (精准对齐 34px 与 8px 同心圆角) */
-.refresh-btn-wrap {
-  --progress: 0;
-  position: relative;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.refresh-btn-wrap::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  padding: 1.5px;
-  background: conic-gradient(
-    var(--primary) 0deg,
-    var(--primary) calc(var(--progress) * 360deg),
-    var(--border) calc(var(--progress) * 360deg)
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-.refresh-btn-wrap.is-refreshing::before {
-  display: none;
-}
-.refresh-btn-wrap .icon-button {
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
-  position: relative;
-  z-index: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   .spin,
   .search-spinner {
     animation: none;
-  }
-  .loading-bar {
-    animation: none;
-    opacity: 0.7;
-    transform: none;
-  }
-}
-
-.loading-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--primary), transparent);
-  width: 100%;
-  animation: loading 1.5s infinite;
-  z-index: 100;
-  border-radius: 16px 16px 0 0;
-}
-
-@keyframes loading {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
   }
 }
 
@@ -4371,23 +4148,10 @@ html::-webkit-scrollbar-thumb:active,
 
 .tabs {
   display: inline-flex;
+  align-items: center;
   white-space: nowrap;
-  gap: 3px;
-  padding: 3px;
+  gap: 6px;
   width: max-content;
-  background: rgba(255, 255, 255, 0.07);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-[data-theme='light'] .tabs {
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-}
-
-.tabs::after {
-  content: '';
-  flex: 0 0 16px; /* 末尾留一点空隙，避免贴边 */
 }
 
 /* 选项卡左右滚动按钮（PC端） */
@@ -5293,61 +5057,8 @@ html::-webkit-scrollbar-thumb:active,
   pointer-events: auto !important;
 }
 
-/* ========== Glassmorphism Skeleton (ui-ux-pro-max) ========== */
 .skeleton-glass {
-  position: relative;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.skeleton-glass::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  transform: translateX(-100%);
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0,
-    rgba(255, 255, 255, 0.05) 20%,
-    rgba(255, 255, 255, 0.1) 60%,
-    rgba(255, 255, 255, 0)
-  );
-  animation: skeleton-shimmer 2s infinite ease-in-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-glass::after {
-    animation: none;
-    opacity: 0.15;
-    transform: none;
-  }
-}
-
-[data-theme='light'] .skeleton-glass {
-  background: rgba(0, 0, 0, 0.04);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-}
-
-[data-theme='light'] .skeleton-glass::after {
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0,
-    rgba(255, 255, 255, 0.4) 20%,
-    rgba(255, 255, 255, 0.7) 60%,
-    rgba(255, 255, 255, 0)
-  );
-}
-
-@keyframes skeleton-shimmer {
-  100% {
-    transform: translateX(100%);
-  }
+  background: var(--muted-bg);
 }
 
 /* Alert variants styles (ui-ux-pro-max: glassmorphism notifications) */

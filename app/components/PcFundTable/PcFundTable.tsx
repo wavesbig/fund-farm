@@ -398,6 +398,7 @@ export const PcFundTable = memo(function PcFundTable({
     handleToggleShowFullFundName
   } = usePcGroupConfig({
     groupKey,
+    hasHoldings: data.some((row) => row.holdingShareValue > 0),
     groups,
     onCustomSettingsChange
   });

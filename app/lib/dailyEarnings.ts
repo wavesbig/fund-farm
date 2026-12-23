@@ -11,7 +11,7 @@
  * - rate: 当日收益率（百分比数值，如 1.23 表示 +1.23%），基于用户成本价计算，即 (当日收益 / 成本金额) × 100
  * - baseCostAmount: 当日成本快照金额（元），用于冻结当日收益率分母
  */
-import { isArray, isNumber, isObject, isPlainObject, isString } from 'lodash';
+import { findLast, isArray, isNumber, isObject, isPlainObject, isString } from 'lodash';
 import { storageStore } from '@/app/stores';
 import { DAILY_EARNINGS_SCOPE_ALL } from '@/app/constants';
 
@@ -26,19 +26,31 @@ export type ScopedDailyEarningsMap = Record<string, Record<string, DailyEarnings
 
 const STORAGE_KEY = 'fundDailyEarnings';
 
-function normalizeItem(item: unknown): DailyEarningsItem | null {
+export function normalizeDailyEarning(item: unknown): DailyEarningsItem | null {
   if (!item || !isObject(item)) return null;
   const rec = item as Record<string, unknown>;
   const date = rec.date;
-  const earnings = rec.earnings;
-  const rate = rec.rate;
-  const baseCostAmount = rec.baseCostAmount;
+  const earnings = isString(rec.earnings) && rec.earnings.trim() ? Number(rec.earnings) : rec.earnings;
+  const rate = isString(rec.rate) && rec.rate.trim() ? Number(rec.rate) : rec.rate;
+  const baseCostAmount = Number(rec.baseCostAmount);
   if (!isString(date) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   if (!isNumber(earnings) || !Number.isFinite(earnings)) return null;
   const normalizedRate = isNumber(rate) && Number.isFinite(rate) ? rate : null;
   const normalizedBaseCostAmount =
     isNumber(baseCostAmount) && Number.isFinite(baseCostAmount) && baseCostAmount > 0 ? baseCostAmount : null;
   return { date, earnings, rate: normalizedRate, baseCostAmount: normalizedBaseCostAmount };
+}
+
+export function findDailyEarnings(list: unknown, date: string): DailyEarningsItem | null {
+  if (!isArray(list)) return null;
+  return normalizeDailyEarning(findLast(list, (row) => row?.date === date));
+}
+
+// 组合收益率必须使用同一批持仓的完整成本快照，部分缺失时只展示金额。
+function addDailyEarnings(a: DailyEarningsItem | undefined, b: DailyEarningsItem): DailyEarningsItem {
+  if (!a) return b;
+  const baseCostAmount = a.baseCostAmount && b.baseCostAmount ? a.baseCostAmount + b.baseCostAmount : null;
+  return { date: a.date, earnings: a.earnings + b.earnings, baseCostAmount, rate: null };
 }
 
 function getStored(): ScopedDailyEarningsMap {
@@ -100,14 +112,14 @@ export function recordDailyEarnings(
 
   all[scope] = { ...scoped, [code]: nextList };
   setStored(all);
-  return nextList.map(normalizeItem).filter((i): i is DailyEarningsItem => Boolean(i));
+  return nextList.map(normalizeDailyEarning).filter((i): i is DailyEarningsItem => Boolean(i));
 }
 
 export function getDailyEarnings(code: string, scope: string = DAILY_EARNINGS_SCOPE_ALL): DailyEarningsItem[] {
   const all = getStored();
   const scoped = isPlainObject(all[scope]) ? all[scope] : {};
   const list = isArray(scoped[code]) ? scoped[code] : [];
-  return list.map(normalizeItem).filter((i): i is DailyEarningsItem => Boolean(i));
+  return list.map(normalizeDailyEarning).filter((i): i is DailyEarningsItem => Boolean(i));
 }
 
 export function clearDailyEarnings(code: string, scope: string | null = null): void {
@@ -164,21 +176,10 @@ export function mergeAllScopedDailyEarnings(scopedDaily: unknown): Record<string
         merged[code] = new Map();
       }
       const dateMap = merged[code];
-      list.forEach((item) => {
-        if (!item?.date) return;
-        const existing = dateMap.get(item.date);
-        if (existing) {
-          // 累加 earnings 和 baseCostAmount
-          dateMap.set(item.date, {
-            ...existing,
-            earnings: (existing.earnings || 0) + (item.earnings || 0),
-            baseCostAmount: (existing.baseCostAmount || 0) + (item.baseCostAmount || 0),
-            rate: null // 合并不同分组的收益后，重置 rate 为 null 促使消费端重算
-          });
-        } else {
-          dateMap.set(item.date, { ...item });
-        }
-      });
+      for (const row of list) {
+        const item = normalizeDailyEarning(row);
+        if (item) dateMap.set(item.date, addDailyEarnings(dateMap.get(item.date), item));
+      }
     });
   });
   // 将 Map 转换回数组
@@ -239,26 +240,20 @@ export function mergeAllHoldings(
 }
 
 /**
- * 将多基金的每日收益按日期合并为组合序列（同日 earnings 求和；组合层面 rate 无统一定义，置为 null）。
- * @param fundDailyEarningsMap - 与 localStorage 结构一致：{ [code]: Array<{date, earnings, rate?}> }
+ * 按净值日汇总同一组合，单基金保留已记录的收益率，多基金按共同的成本快照计算。
  */
 export function aggregatePortfolioDailyEarnings(
   fundDailyEarningsMap: Record<string, unknown> | null | undefined
-): Array<{ date: string; earnings: number; rate: null }> {
-  if (!isPlainObject(fundDailyEarningsMap)) return [];
-  const byDate = new Map<string, number>();
-  for (const code of Object.keys(fundDailyEarningsMap!)) {
-    const list = fundDailyEarningsMap![code];
+): DailyEarningsItem[] {
+  const byDate = new Map<string, DailyEarningsItem>();
+  for (const list of Object.values(fundDailyEarningsMap ?? {})) {
     if (!isArray(list)) continue;
     for (const raw of list) {
-      const item = normalizeItem(raw);
-      if (!item) continue;
-      byDate.set(item.date, (byDate.get(item.date) ?? 0) + item.earnings);
+      const item = normalizeDailyEarning(raw);
+      if (item) byDate.set(item.date, addDailyEarnings(byDate.get(item.date), item));
     }
   }
-  return [...byDate.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([date, earnings]) => ({ date, earnings, rate: null }));
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
@@ -283,7 +278,7 @@ export function calculateYtdReturnRate(
     const list = fundDailyEarningsMap![code];
     if (!isArray(list)) continue;
     for (const raw of list) {
-      const item = normalizeItem(raw);
+      const item = normalizeDailyEarning(raw);
       if (!item) continue;
       if (item.date >= yearStartStr) {
         const stat = dailyStats.get(item.date) || { earnings: 0, cost: 0, hasCost: false };

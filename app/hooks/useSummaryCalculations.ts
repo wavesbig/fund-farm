@@ -4,10 +4,11 @@ import { useMemo, useEffect } from 'react';
 import { isArray, isNumber, isPlainObject } from 'lodash';
 import { useShallow } from 'zustand/react/shallow';
 import { useStorageStore } from '../stores';
-import { SUMMARY_TAB_ID, SUMMARY_SOURCE_GLOBAL } from '@/app/constants';
-import { aggregatePortfolioDailyEarnings, mergeAllScopedDailyEarnings } from '../lib/dailyEarnings';
+import { SUMMARY_TAB_ID, SUMMARY_SOURCE_GLOBAL, DAILY_EARNINGS_SCOPE_ALL } from '@/app/constants';
+import { aggregatePortfolioDailyEarnings } from '../lib/dailyEarnings';
 import type { SummaryCardItem } from '@/app/components/SummaryTabContent';
-import type { FundGroup } from '@/types';
+import type { FundGroup, Holding } from '@/types';
+import type { HoldingProfitResult } from './useHoldingProfit';
 
 export interface UseSummaryCalculationsParams {
   currentTab: string;
@@ -15,15 +16,61 @@ export interface UseSummaryCalculationsParams {
   getHoldingProfit: (fund: any, holding: any, scopeGid?: string | null) => any;
 }
 
-export interface SummaryTabPortfolioTotals {
-  totalAsset: number;
-  totalProfitToday: number;
-  totalHoldingReturn: number;
-  hasHolding: boolean;
-  returnRate: number;
-  todayReturnRate: number;
-  hasAnyTodayData: boolean;
+interface Position {
+  holding: Holding;
+  profit: HoldingProfitResult | null;
 }
+
+export function summarizeHoldings(positions: Position[]) {
+  let totalAsset: number | null = null;
+  let totalProfitToday = 0;
+  let totalHoldingReturn: number | null = null;
+  let totalCost = 0;
+  let principalToday = 0;
+  let holdingCount = 0;
+  let updatedCount = 0;
+  let estimatedCount = 0;
+  let completeDailyCost = true;
+  let singleRate: number | null = null;
+
+  for (const { holding, profit } of positions) {
+    if (!holding || !isNumber(holding.share)) continue;
+    holdingCount++;
+    if (!profit || !Number.isFinite(profit.amount)) continue;
+    totalAsset = (totalAsset ?? 0) + Math.round(profit.amount * 100) / 100;
+    if (profit.profitToday != null) {
+      updatedCount++;
+      singleRate = profit.dailyRate;
+      if (profit.isEstimated) estimatedCount++;
+      totalProfitToday += profit.profitToday;
+      principalToday += profit.principalToday;
+      if (!(profit.principalToday > 0)) completeDailyCost = false;
+    }
+    if (profit.profitTotal != null && isNumber(holding.cost)) {
+      totalHoldingReturn = (totalHoldingReturn ?? 0) + profit.profitTotal;
+      totalCost += holding.cost * holding.share;
+    }
+  }
+  return {
+    totalAsset,
+    totalProfitToday,
+    totalHoldingReturn,
+    hasHolding: holdingCount > 0,
+    holdingCount,
+    updatedCount,
+    estimatedCount,
+    returnRate: totalCost > 0 ? (totalHoldingReturn / totalCost) * 100 : null,
+    todayReturnRate:
+      updatedCount === 1
+        ? singleRate
+        : completeDailyCost && principalToday > 0
+          ? (totalProfitToday / principalToday) * 100
+          : null,
+    hasAnyTodayData: updatedCount > 0
+  };
+}
+
+export type SummaryTabPortfolioTotals = ReturnType<typeof summarizeHoldings>;
 
 export interface UseSummaryCalculationsReturn {
   groupsWithHoldings: FundGroup[];
@@ -72,31 +119,9 @@ export function useSummaryCalculations({
   // 2. 计算「全部」全局 + 各自定义分组账本的累加数据
   const summaryTabPortfolioTotals = useMemo(() => {
     const fundByCode = new Map((isArray(funds) ? funds : []).map((f) => [f.code, f]));
-    let totalAsset = 0;
-    let totalProfitToday = 0;
-    let totalHoldingReturn = 0;
-    let totalCost = 0;
-    let totalPrincipalToday = 0;
-    let hasHolding = false;
-    let hasAnyTodayData = false;
-
-    const accumulate = (fund: any, holding: any, scopeGid: string | null) => {
-      if (!fund || !holding) return;
-      const p = getHoldingProfit(fund, holding, scopeGid);
-      if (!p || !Number.isFinite(p.amount) || p.amount < 0) return;
-      hasHolding = true;
-      totalAsset += Math.round(p.amount * 100) / 100;
-      if (p.profitToday != null) {
-        totalProfitToday += p.profitToday;
-        totalPrincipalToday += p.principalToday || 0;
-        hasAnyTodayData = true;
-      }
-      if (p.profitTotal != null) {
-        totalHoldingReturn += p.profitTotal;
-        if (isNumber(holding.cost) && isNumber(holding.share)) {
-          totalCost += holding.cost * holding.share;
-        }
-      }
+    const positions: Position[] = [];
+    const accumulate = (fund, holding, groupId) => {
+      if (fund && holding) positions.push({ holding, profit: getHoldingProfit(fund, holding, groupId) });
     };
 
     Object.entries(holdings || {}).forEach(([code, h]) => {
@@ -110,19 +135,7 @@ export function useSummaryCalculations({
       });
     });
 
-    const roundedTotalProfitToday = Math.round(totalProfitToday * 100) / 100;
-    const returnRate = totalCost > 0 ? (totalHoldingReturn / totalCost) * 100 : 0;
-    const todayReturnRate = totalPrincipalToday > 0 ? (roundedTotalProfitToday / totalPrincipalToday) * 100 : 0;
-
-    return {
-      totalAsset,
-      totalProfitToday: roundedTotalProfitToday,
-      totalHoldingReturn,
-      hasHolding,
-      returnRate,
-      todayReturnRate,
-      hasAnyTodayData
-    };
+    return summarizeHoldings(positions);
   }, [funds, holdings, groupHoldings, groups, getHoldingProfit]);
 
   // 3. 全局持仓在 Summary 中是否有持仓占比
@@ -201,130 +214,42 @@ export function useSummaryCalculations({
     if (currentTab !== SUMMARY_TAB_ID) return [];
     const items: SummaryCardItem[] = [];
 
-    if (hasGlobalPortfolioForSummary) {
-      let totalAsset = 0;
-      let totalHoldingReturn = 0;
-      let totalCost = 0;
-      let totalProfitToday = 0;
-      let totalPrincipalToday = 0;
-      let hasAnyTodayData = false;
-      let upCount = 0;
-      let downCount = 0;
-
-      for (const fund of funds || []) {
-        const holding = holdings[fund.code];
-        if (!holding) continue;
-        const profit = getHoldingProfit(fund, holding, null);
-        if (!profit) continue;
-        totalAsset += Math.round(profit.amount * 100) / 100;
-        if (profit.profitToday != null) {
-          totalProfitToday += profit.profitToday;
-          totalPrincipalToday += profit.principalToday || 0;
-          hasAnyTodayData = true;
-        }
-        if (profit.profitTotal !== null) {
-          totalHoldingReturn += profit.profitTotal;
-          if (isNumber(holding.cost) && isNumber(holding.share)) {
-            totalCost += holding.cost * holding.share;
-          }
-        }
-        const ev = fund.noValuation ? null : isNumber(fund.gszzl) ? Number(fund.gszzl) : null;
-        if (ev != null && Number.isFinite(ev)) {
-          if (ev > 0) upCount += 1;
-          else if (ev < 0) downCount += 1;
-        }
-      }
-
-      const roundedToday = Math.round(totalProfitToday * 100) / 100;
-      const returnRate = totalCost > 0 ? (totalHoldingReturn / totalCost) * 100 : 0;
-      const todayReturnRate = totalPrincipalToday > 0 ? (roundedToday / totalPrincipalToday) * 100 : 0;
-      const scopeDaily = mergeAllScopedDailyEarnings(fundDailyEarnings);
-      const dailySeries = aggregatePortfolioDailyEarnings(scopeDaily);
-      let cum = 0;
-      const sparkSeries = dailySeries.map((pt) => {
-        cum += pt.earnings;
-        return { date: pt.date, earnings: cum };
+    const addCard = (groupId: string, groupName: string, groupFunds, bucket, scope: string | null) => {
+      const positions = groupFunds.map((fund) => ({
+        holding: bucket[fund.code],
+        profit: getHoldingProfit(fund, bucket[fund.code], scope)
+      }));
+      const totals = summarizeHoldings(positions);
+      const daily = fundDailyEarnings?.[scope ?? DAILY_EARNINGS_SCOPE_ALL];
+      const dailySeries = aggregatePortfolioDailyEarnings(isPlainObject(daily) ? daily : {});
+      let cumulative = 0;
+      const sparkSeries = dailySeries.map((point) => {
+        cumulative += point.earnings;
+        return { date: point.date, earnings: cumulative };
       });
 
       items.push({
-        groupId: SUMMARY_SOURCE_GLOBAL,
-        groupName: '全部',
-        totalAsset,
-        holdingReturn: totalHoldingReturn,
-        holdingReturnPercent: returnRate,
-        accountReturn: roundedToday,
-        accountReturnPercent: todayReturnRate,
-        hasAnyTodayData,
-        upCount,
-        downCount,
+        groupId,
+        groupName,
+        totalAsset: totals.totalAsset,
+        holdingReturn: totals.totalHoldingReturn,
+        holdingReturnPercent: totals.returnRate,
+        accountReturn: totals.totalProfitToday,
+        accountReturnPercent: totals.todayReturnRate,
+        hasAnyTodayData: totals.hasAnyTodayData,
+        hasEstimate: totals.estimatedCount > 0,
+        partial: totals.updatedCount > 0 && totals.updatedCount < totals.holdingCount,
+        upCount: positions.filter(({ profit }) => profit?.profitToday > 0).length,
+        downCount: positions.filter(({ profit }) => profit?.profitToday < 0).length,
         sparkSeries
       });
+    };
+
+    if (hasGlobalPortfolioForSummary) addCard(SUMMARY_SOURCE_GLOBAL, '全部', funds, holdings, null);
+    for (const group of groupsWithHoldings) {
+      const groupFunds = funds.filter((fund) => group.codes.includes(fund.code));
+      addCard(group.id, group.name || '分组', groupFunds, groupHoldings[group.id] || {}, group.id);
     }
-
-    items.push(
-      ...groupsWithHoldings.map((g) => {
-        const bucket = groupHoldings[g.id] || {};
-        const groupFunds = (isArray(funds) ? funds : []).filter((f) => g.codes.includes(f.code));
-        let totalAsset = 0;
-        let totalHoldingReturn = 0;
-        let totalCost = 0;
-        let totalProfitToday = 0;
-        let totalPrincipalToday = 0;
-        let hasAnyTodayData = false;
-        let upCount = 0;
-        let downCount = 0;
-
-        for (const fund of groupFunds) {
-          const holding = bucket[fund.code];
-          const profit = getHoldingProfit(fund, holding, g.id);
-          if (profit) {
-            totalAsset += Math.round(profit.amount * 100) / 100;
-            if (profit.profitToday != null) {
-              totalProfitToday += profit.profitToday;
-              totalPrincipalToday += profit.principalToday || 0;
-              hasAnyTodayData = true;
-            }
-            if (profit.profitTotal !== null) {
-              totalHoldingReturn += profit.profitTotal;
-              if (holding && isNumber(holding.cost) && isNumber(holding.share)) {
-                totalCost += holding.cost * holding.share;
-              }
-            }
-          }
-          const ev = fund.noValuation ? null : isNumber(fund.gszzl) ? Number(fund.gszzl) : null;
-          if (ev != null && Number.isFinite(ev)) {
-            if (ev > 0) upCount += 1;
-            else if (ev < 0) downCount += 1;
-          }
-        }
-
-        const roundedToday = Math.round(totalProfitToday * 100) / 100;
-        const returnRate = totalCost > 0 ? (totalHoldingReturn / totalCost) * 100 : 0;
-        const todayReturnRate = totalPrincipalToday > 0 ? (roundedToday / totalPrincipalToday) * 100 : 0;
-
-        const scopeDaily = isPlainObject(fundDailyEarnings?.[g.id]) ? fundDailyEarnings[g.id] : {};
-        const dailySeries = aggregatePortfolioDailyEarnings(scopeDaily);
-        let cum = 0;
-        const sparkSeries = dailySeries.map((pt) => {
-          cum += pt.earnings;
-          return { date: pt.date, earnings: cum };
-        });
-
-        return {
-          groupId: g.id,
-          groupName: g.name || '分组',
-          totalAsset,
-          holdingReturn: totalHoldingReturn,
-          holdingReturnPercent: returnRate,
-          accountReturn: roundedToday,
-          accountReturnPercent: todayReturnRate,
-          hasAnyTodayData,
-          upCount,
-          downCount,
-          sparkSeries
-        };
-      })
-    );
     return items;
   }, [
     currentTab,

@@ -1,68 +1,60 @@
-import { useState, useEffect } from 'react';
-import { nowInTz, formatDate } from '../lib/fundHelpers';
+import { useEffect, useState } from 'react';
+import { isEqual } from 'lodash';
 import { fetchShanghaiIndexDate } from '../api/fund';
-import { isTradingDay as isCalendarTradingDay } from '../lib/tradingCalendar';
+import { nowInTz } from '../lib/fundHelpers';
+import {
+  getTradingDayContext,
+  isHolidaysLoaded,
+  loadHolidaysForYears,
+  type TradingDayContext
+} from '../lib/tradingCalendar';
 
-export interface UseTradingDayReturn {
-  isTradingDay: boolean;
-}
+export type UseTradingDayReturn = TradingDayContext;
 
-/**
- * 检测当前是否为 A 股交易日
- * - 周末直接判定为非交易日
- * - 结合法定节假日日历与上证指数最新交易时间综合校验
- * - 每 30 分钟自动重新检查一次
- */
 export function useTradingDay(): UseTradingDayReturn {
-  const [isTradingDay, setIsTradingDay] = useState<boolean>(true); // 默认为交易日，通过接口校正
-
-  const checkTradingDay = async () => {
-    const todayStr = formatDate();
-    const now = nowInTz();
-    const isWeekend = now.day() === 0 || now.day() === 6;
-
-    // 周末直接判定为非交易日
-    if (isWeekend) {
-      setIsTradingDay(false);
-      return;
-    }
-
-    // 优先采用法定节假日日历快速判定
-    if (!isCalendarTradingDay(now)) {
-      setIsTradingDay(false);
-      return;
-    }
-
-    // 工作日通过上证指数行情做二次校验
-    try {
-      const dateStr = await fetchShanghaiIndexDate();
-      if (!dateStr) {
-        setIsTradingDay(!isWeekend);
-        return;
-      }
-      const currentStr = todayStr.replace(/-/g, '');
-      if (dateStr === currentStr) {
-        setIsTradingDay(true);
-      } else {
-        const minutes = now.hour() * 60 + now.minute();
-        // 开盘 30 分钟后若上证指数交易日期仍未更新，则判定休市
-        if (minutes >= 9 * 60 + 30) {
-          setIsTradingDay(false);
-        } else {
-          setIsTradingDay(isCalendarTradingDay(now));
-        }
-      }
-    } catch {
-      setIsTradingDay(isCalendarTradingDay(now));
-    }
-  };
+  const [context, setContext] = useState(() => getTradingDayContext());
 
   useEffect(() => {
-    checkTradingDay();
-    // 每30分钟检查一次
-    const timer = setInterval(checkTradingDay, 60000 * 30);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    let revision = 0;
+
+    const refresh = async () => {
+      const request = ++revision;
+      const now = nowInTz();
+      clearTimeout(timer);
+      const untilMidnight = now.endOf('day').diff(now) + 1;
+      timer = setTimeout(refresh, Math.min(30 * 60_000, untilMidnight));
+
+      // 元旦期间还要回溯去年最后两个交易日。跨日立即切换，旧请求返回时丢弃。
+      const years = [now.year(), now.subtract(1, 'month').year()];
+      if (years.some((year) => !isHolidaysLoaded(year))) {
+        const current = getTradingDayContext(now);
+        setContext((prev) => (prev.today === current.today ? prev : current));
+        await loadHolidaysForYears(years);
+        if (request !== revision) return;
+      }
+
+      // 仅在日历不可用且开盘半小时后参考指数，避免盘前或指数行情延迟造成误判。
+      const needsIndex = !isHolidaysLoaded(now.year()) && now.hour() >= 10;
+      const indexDate = needsIndex ? await fetchShanghaiIndexDate().catch(() => null) : null;
+      if (request !== revision) return;
+      const next = getTradingDayContext(now, indexDate);
+      setContext((prev) => (isEqual(prev, next) ? prev : next));
+    };
+
+    const resume = () => {
+      if (!document.hidden) refresh();
+    };
+    refresh();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      revision++;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
   }, []);
 
-  return { isTradingDay };
+  return context;
 }

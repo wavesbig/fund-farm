@@ -144,8 +144,7 @@ export const FilterBar = memo(function FilterBar({
             flex: 1,
             minWidth: 0,
             paddingLeft: !showGroupDropdown && !isMobile && hasTabOverflow ? 32 : 0,
-            paddingRight: !showGroupDropdown && !isMobile && hasTabOverflow ? 32 : 0,
-            transition: 'padding 0.2s ease'
+            paddingRight: !showGroupDropdown && !isMobile && hasTabOverflow ? 32 : 0
           }}
         >
           <AnimatePresence>
@@ -373,6 +372,7 @@ export const FilterBar = memo(function FilterBar({
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label={'排序，当前' + activeSortLabel}
                   className={cn(
                     'h-8 px-2.5 gap-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer select-none',
                     'bg-[rgba(255,255,255,0.07)] hover:bg-[rgba(255,255,255,0.12)] border-[rgba(255,255,255,0.08)] [data-theme=light]:bg-[rgba(0,0,0,0.05)] [data-theme=light]:border-[rgba(0,0,0,0.04)] text-foreground shadow-xs',

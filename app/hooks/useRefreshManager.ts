@@ -13,6 +13,9 @@ import { DAILY_EARNINGS_SCOPE_ALL } from '@/app/constants';
 import { asyncPool } from '../lib/asyncHelper';
 import { fetchFundData, fetchNetValueRangeFromTrend, fetchFundDividends, fetchFundConfirmDays } from '../api/fund';
 import { TZ } from '../lib/fundHelpers';
+import { getPrevTradingDay } from '../lib/tradingCalendar';
+import { getHoldingSnapshot, getNavEarnings } from '../lib/holdingEarnings';
+import type { DailyEarningsItem } from '../lib/dailyEarnings';
 import { getQueryClient } from '../lib/get-query-client';
 
 dayjs.extend(utc);
@@ -38,7 +41,6 @@ export interface UseRefreshManagerDeps {
 
 export interface UseRefreshManagerReturn {
   refreshing: boolean;
-  refreshCycleStartRef: MutableRefObject<number>;
   manualRefresh: () => Promise<void>;
   refreshAll: (codes: string[]) => Promise<void>;
 }
@@ -58,7 +60,6 @@ export function useRefreshManager({
 }: UseRefreshManagerDeps): UseRefreshManagerReturn {
   const [refreshing, setRefreshing] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const refreshCycleStartRef = useRef<number>(Date.now());
   const refreshingRef = useRef<boolean>(false);
   const refreshCodesRef = useRef<string[]>([]);
 
@@ -121,38 +122,12 @@ export function useRefreshManager({
 
       try {
         const updated: any[] = [];
-        const dailyChanges: Record<string, Record<string, any[]>> = {};
-        let earningsChanged = false;
+        const dailyChanges: Record<string, Record<string, DailyEarningsItem[]>> = {};
 
         const isValidDateStr = (s: unknown): s is string => isString(s) && /^\d{4}-\d{2}-\d{2}$/.test(s);
-        const addDays = (dateStr: string, days: number) => dayjs.tz(dateStr, TZ).add(days, 'day').format('YYYY-MM-DD');
         const subDays = (dateStr: string, days: number) =>
           dayjs.tz(dateStr, TZ).subtract(days, 'day').format('YYYY-MM-DD');
-        const calcEarningsFromNavs = (nav: number, prevNav: number, share: number) => (nav - prevNav) * share;
-        const calcRateFromEarnings = (earnings: number, baseCostAmount: number | null) => {
-          if (!Number.isFinite(earnings) || !Number.isFinite(baseCostAmount) || (baseCostAmount ?? 0) <= 0) return null;
-          return (earnings / (baseCostAmount as number)) * 100;
-        };
         const refreshDateStr = dayjs().tz(TZ).format('YYYY-MM-DD');
-
-        const calcLatestDayFromFund = (u: any, share: number, baseCostAmount: number | null) => {
-          const nav = Number(u?.dwjz);
-          if (!Number.isFinite(nav) || nav <= 0) return null;
-          const lastNav = u?.lastNav != null && u.lastNav !== '' ? Number(u.lastNav) : null;
-          if (lastNav != null && Number.isFinite(lastNav) && lastNav > 0) {
-            const earnings = calcEarningsFromNavs(nav, lastNav, share);
-            return { earnings, rate: calcRateFromEarnings(earnings, baseCostAmount) };
-          }
-          const zzl = u?.zzl != null && u.zzl !== '' ? Number(u.zzl) : Number.NaN;
-          if (Number.isFinite(zzl)) {
-            const prev = nav / (1 + zzl / 100);
-            if (Number.isFinite(prev) && prev > 0) {
-              const earnings = calcEarningsFromNavs(nav, prev, share);
-              return { earnings, rate: calcRateFromEarnings(earnings, baseCostAmount) };
-            }
-          }
-          return null;
-        };
 
         const findPrevTradingNav = async (
           code: string,
@@ -193,54 +168,12 @@ export function useRefreshManager({
           return null;
         };
 
-        const localRecordToChanges = (
-          scope: string,
-          code: string,
-          earnings: number,
-          dateStr: string,
-          rate: number | null,
-          baseCostAmount: number | null,
-          force = false
-        ) => {
-          const currentStore = useStorageStore.getState();
-          if (!dailyChanges[scope]) dailyChanges[scope] = {};
-          const list =
-            dailyChanges[scope][code] ||
-            (currentStore.fundDailyEarnings[scope] && isArray(currentStore.fundDailyEarnings[scope][code])
-              ? currentStore.fundDailyEarnings[scope][code]
-              : []);
-          const existingIndex = list.findIndex((item) => item.date === dateStr);
-          const normalizedRate = isNumber(rate) && Number.isFinite(rate) ? rate : null;
-          const normalizedBaseCostAmount =
-            Number.isFinite(Number(baseCostAmount)) && Number(baseCostAmount) > 0 ? Number(baseCostAmount) : null;
-          const nextList =
-            existingIndex >= 0
-              ? list.map((item, i) => {
-                  if (i !== existingIndex) return item;
-                  const prevRate = Number(item?.rate);
-                  const prevBaseCostAmount = Number(item?.baseCostAmount);
-                  const shouldUpdateRate = force || !Number.isFinite(prevRate);
-                  const shouldUpdateBase = force || !(Number.isFinite(prevBaseCostAmount) && prevBaseCostAmount > 0);
-                  return {
-                    date: dateStr,
-                    earnings,
-                    rate: shouldUpdateRate ? normalizedRate : prevRate,
-                    baseCostAmount: shouldUpdateBase ? normalizedBaseCostAmount : prevBaseCostAmount
-                  };
-                })
-              : [...list, { date: dateStr, earnings, rate: normalizedRate, baseCostAmount: normalizedBaseCostAmount }];
-          nextList.sort((a, b) => a.date.localeCompare(b.date));
-          dailyChanges[scope][code] = nextList;
-          earningsChanged = true;
-        };
-
         const currentValuationSeries = useStorageStore.getState().valuationSeries;
         const nextValuationSeries = { ...currentValuationSeries };
         let valuationChanged = false;
 
         const currentFundDividends = useStorageStore.getState().fundDividends || {};
-        const nextFundDividends = { ...currentFundDividends };
-        let dividendsChanged = false;
+        const nextFundDividends: typeof currentFundDividends = {};
 
         try {
           const currentFunds = useStorageStore.getState().funds || [];
@@ -372,8 +305,10 @@ export function useRefreshManager({
               if (!cached || cached.lastFetchDate !== todayStr) {
                 try {
                   const divs = await fetchFundDividends(data.code, earliestDate);
-                  nextFundDividends[data.code] = { lastFetchDate: todayStr, list: divs };
-                  dividendsChanged = true;
+                  // 历史接口失败时也返回空列表，保留已经取得的分红记录供本次计算。
+                  if (divs.length || !cached?.list?.length) {
+                    nextFundDividends[data.code] = { lastFetchDate: todayStr, list: divs };
+                  }
                 } catch (e) {
                   console.error(`拉取 ${data.code} 历史分红失败`, e);
                 }
@@ -385,120 +320,64 @@ export function useRefreshManager({
             if (!isValidDateStr(latestNavDate)) return;
 
             const navCache = new Map<string, number>();
-
+            const latestNav = Number(data.dwjz);
+            const previousDate = getPrevTradingDay(dayjs.tz(latestNavDate, TZ).subtract(1, 'day'))?.format(
+              'YYYY-MM-DD'
+            );
+            const dividends = nextFundDividends[data.code]?.list ?? currentFundDividends[data.code]?.list;
             for (const scope of targetScopes) {
-              const h =
-                scope === DAILY_EARNINGS_SCOPE_ALL
-                  ? currentStore.holdings[data.code]
-                  : currentStore.groupHoldings[scope][data.code];
-              const existing =
-                dailyChanges[scope]?.[data.code] ||
-                (currentStore.fundDailyEarnings[scope] && isArray(currentStore.fundDailyEarnings[scope][data.code])
-                  ? currentStore.fundDailyEarnings[scope][data.code]
-                  : []);
-              const lastRecordedDate = existing.length ? existing[existing.length - 1]?.date : null;
+              const groupId = scope === DAILY_EARNINGS_SCOPE_ALL ? null : scope;
+              const holding = groupId
+                ? currentStore.groupHoldings[groupId][data.code]
+                : currentStore.holdings[data.code];
+              const history = currentStore.fundDailyEarnings[scope]?.[data.code];
+              const existing: DailyEarningsItem[] = isArray(history) ? history : [];
+              const last = existing.at(-1);
+              if (last?.date > latestNavDate || holding.firstPurchaseDate >= latestNavDate) continue;
 
-              const getEffectiveShare = (targetDate: string) => {
-                let baseShare = h.share;
-                const list = currentStore.transactions[data.code] || [];
-                for (const tx of list) {
-                  if (!tx || !tx.date || tx.date < targetDate) continue;
-                  const gid = tx.groupId || null;
-                  const txInScope = scope === DAILY_EARNINGS_SCOPE_ALL ? !gid : gid === scope;
-                  if (!txInScope) continue;
-                  if (tx.isHistoryOnly) continue;
-                  const s = Number(tx.share) || 0;
-                  if (tx.type === 'buy') baseShare -= s;
-                  else if (tx.type === 'sell') baseShare += s;
-                }
-                return Math.max(0, baseShare);
-              };
-
-              if (!existing.length) {
-                const share = getEffectiveShare(latestNavDate);
-                const unitCost = Number(h?.cost);
-                const baseCostAmount = Number.isFinite(unitCost) && unitCost > 0 ? unitCost * share : null;
-                if (share > 0) {
-                  const v = calcLatestDayFromFund(data, share, baseCostAmount);
-                  if (v && Number.isFinite(v.earnings) && fundCodeStillInStorage(data.code)) {
-                    localRecordToChanges(scope, data.code, v.earnings, latestNavDate, v.rate, baseCostAmount, true);
-                  }
-                }
-                if (!(dailyChanges[scope] && dailyChanges[scope][data.code])) {
-                  try {
-                    const nav = Number(data.dwjz);
-                    if (Number.isFinite(nav) && nav > 0) {
-                      navCache.set(latestNavDate, nav);
-                      const prevNav = await findPrevTradingNav(data.code, latestNavDate, navCache, data);
-                      const share = getEffectiveShare(latestNavDate);
-                      if (
-                        fundCodeStillInStorage(data.code) &&
-                        Number.isFinite(prevNav) &&
-                        (prevNav ?? 0) > 0 &&
-                        share > 0
-                      ) {
-                        const earnings = calcEarningsFromNavs(nav, prevNav as number, share);
-                        const unitCost = Number(h?.cost);
-                        const baseCostAmount = Number.isFinite(unitCost) && unitCost > 0 ? unitCost * share : null;
-                        const rate = calcRateFromEarnings(earnings, baseCostAmount);
-                        if (Number.isFinite(earnings)) {
-                          localRecordToChanges(scope, data.code, earnings, latestNavDate, rate, baseCostAmount, true);
-                        }
-                      }
-                    }
-                  } catch {}
-                }
-              } else if (isValidDateStr(lastRecordedDate) && lastRecordedDate < latestNavDate) {
-                const latestNav = Number(data.dwjz);
-                if (Number.isFinite(latestNav) && latestNav > 0) navCache.set(latestNavDate, latestNav);
-
-                const start = addDays(lastRecordedDate, 1);
-                const navRows = await fetchNetValueRangeFromTrend(data.code, lastRecordedDate, latestNavDate);
-                if (
-                  Number.isFinite(latestNav) &&
-                  latestNav > 0 &&
-                  !navRows.some((r: any) => r.date === latestNavDate)
-                ) {
-                  navRows.push({ date: latestNavDate, nav: latestNav, growth: 0 });
-                  navRows.sort((a: any, b: any) => a.date.localeCompare(b.date));
-                }
-                if (fundCodeStillInStorage(data.code)) {
-                  for (const r of navRows) navCache.set(r.date, r.nav);
-                  const firstIdx = navRows.findIndex((r: any) => r.date >= start);
-                  if (firstIdx !== -1) {
-                    for (let j = firstIdx; j < navRows.length; j++) {
-                      const prevNav =
-                        j > 0
-                          ? navRows[j - 1].nav
-                          : await findPrevTradingNav(data.code, navRows[j].date, navCache, data);
-                      if (!fundCodeStillInStorage(data.code)) break;
-                      if (!Number.isFinite(prevNav) || (prevNav ?? 0) <= 0) continue;
-                      const nav = navRows[j].nav;
-                      const cursor = navRows[j].date;
-                      if (!Number.isFinite(nav) || nav <= 0) continue;
-                      const share = getEffectiveShare(cursor);
-                      if (share <= 0) continue;
-                      const earnings = calcEarningsFromNavs(nav, prevNav as number, share);
-                      const unitCost = Number(h?.cost);
-                      const baseCostAmount = Number.isFinite(unitCost) && unitCost > 0 ? unitCost * share : null;
-                      const rate = calcRateFromEarnings(earnings, baseCostAmount);
-                      if (Number.isFinite(earnings)) {
-                        localRecordToChanges(scope, data.code, earnings, cursor, rate, baseCostAmount, true);
-                      }
-                    }
-                  }
-                }
-              } else if (isValidDateStr(lastRecordedDate) && lastRecordedDate === latestNavDate) {
-                const share = getEffectiveShare(latestNavDate);
-                const unitCost = Number(h?.cost);
-                const baseCostAmount = Number.isFinite(unitCost) && unitCost > 0 ? unitCost * share : null;
-                if (share > 0) {
-                  const v = calcLatestDayFromFund(data, share, baseCostAmount);
-                  if (v && Number.isFinite(v.earnings) && fundCodeStillInStorage(data.code)) {
-                    localRecordToChanges(scope, data.code, v.earnings, latestNavDate, v.rate, baseCostAmount, true);
-                  }
-                }
+              // 首次有明确建仓日时从建仓日开始补齐，之后只请求未记录的净值区间。
+              const start = last?.date || holding.firstPurchaseDate;
+              const needsHistory = isValidDateStr(start) && start < previousDate;
+              const rows = needsHistory ? await fetchNetValueRangeFromTrend(data.code, start, latestNavDate) : [];
+              // 请求失败时保留补齐起点，避免单独写入最新净值后永久跳过缺失区间。
+              if (needsHistory && !rows.length) continue;
+              for (const row of rows) navCache.set(row.date, row.nav);
+              if (rows.at(-1)?.date !== latestNavDate) {
+                rows.push({ date: latestNavDate, nav: latestNav, growth: 0 });
               }
+              const additions: DailyEarningsItem[] = [];
+              for (const [index, row] of rows.entries()) {
+                const latest = row.date === latestNavDate;
+                if (!latest && row.date <= start) continue;
+                const snapshot = getHoldingSnapshot(holding, txs, dividends, groupId, row.date);
+                if (snapshot.openingShares <= 0) continue;
+                const nav = latest && latestNav > 0 ? latestNav : row.nav;
+                const previous = latest && Number(data.lastNav) > 0 ? Number(data.lastNav) : rows[index - 1]?.nav;
+                let earnings = getNavEarnings(nav, previous, latest ? data.zzl : null, snapshot);
+                if (earnings == null) {
+                  const prevNav = await findPrevTradingNav(data.code, row.date, navCache, data);
+                  earnings = getNavEarnings(nav, prevNav, null, snapshot);
+                }
+                if (earnings == null) break;
+
+                // 已保存的成本快照不能随之后的申赎变动。
+                const saved = last?.date === row.date ? last : null;
+                const baseCostAmount =
+                  Number(saved?.baseCostAmount) > 0 ? Number(saved.baseCostAmount) : snapshot.openingCost;
+                const rate = baseCostAmount > 0 ? (earnings / baseCostAmount) * 100 : (saved?.rate ?? null);
+                if (
+                  saved &&
+                  saved.earnings === earnings &&
+                  saved.rate === rate &&
+                  saved.baseCostAmount === baseCostAmount
+                )
+                  continue;
+                additions.push({ date: row.date, earnings, rate, baseCostAmount });
+              }
+              if (!additions.length) continue;
+              const prior = last?.date === latestNavDate ? existing.slice(0, -1) : existing;
+              dailyChanges[scope] ??= {};
+              dailyChanges[scope][data.code] = [...prior, ...additions];
             }
           } catch (e) {
             console.warn(`记录 ${data.code} 每日收益失败`, e);
@@ -543,21 +422,35 @@ export function useRefreshManager({
           }
         }
 
-        if (earningsChanged) {
-          useStorageStore.getState().setFundDailyEarnings((prev) => {
+        if (Object.keys(dailyChanges).length) {
+          const current = useStorageStore.getState();
+          current.setFundDailyEarnings((prev) => {
             const next = { ...prev };
             for (const [scope, bucket] of Object.entries(dailyChanges)) {
-              next[scope] = { ...next[scope], ...bucket };
+              const holdings = scope === DAILY_EARNINGS_SCOPE_ALL ? current.holdings : current.groupHoldings[scope];
+              const originalHoldings = scope === DAILY_EARNINGS_SCOPE_ALL ? store.holdings : store.groupHoldings[scope];
+              const updated = { ...prev[scope] };
+              for (const [code, rows] of Object.entries(bucket)) {
+                // 刷新过程中被移除、迁移或手动修改的记录交给下一轮处理。
+                if (
+                  holdings?.[code] &&
+                  holdings[code] === originalHoldings?.[code] &&
+                  current.transactions[code] === store.transactions[code] &&
+                  prev[scope]?.[code] === store.fundDailyEarnings[scope]?.[code]
+                )
+                  updated[code] = rows;
+              }
+              if (holdings) next[scope] = updated;
             }
             return next;
           });
         }
 
-        if (dividendsChanged) {
+        if (Object.keys(nextFundDividends).length) {
           useStorageStore.getState().setFundDividends((prev) => {
             const next = { ...prev };
             for (const [code, entry] of Object.entries(nextFundDividends)) {
-              next[code] = entry;
+              if (prev[code] === currentFundDividends[code] && fundCodeStillInStorage(code)) next[code] = entry;
             }
             return next;
           });
@@ -568,7 +461,6 @@ export function useRefreshManager({
         const currentRefreshMs = useStorageStore.getState().refreshMs;
         refreshingRef.current = false;
         setRefreshing(false);
-        refreshCycleStartRef.current = Date.now();
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => {
           const codes = refreshCodesRef.current || [];
@@ -610,8 +502,6 @@ export function useRefreshManager({
   // 定时刷新 effect
   const refreshMs = useStorageStore((s) => s.refreshMs);
   useEffect(() => {
-    refreshCycleStartRef.current = Date.now();
-
     const tick = () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
@@ -631,5 +521,5 @@ export function useRefreshManager({
     };
   }, [refreshMs, refreshAll]);
 
-  return { refreshing, refreshCycleStartRef, manualRefresh, refreshAll };
+  return { refreshing, manualRefresh, refreshAll };
 }

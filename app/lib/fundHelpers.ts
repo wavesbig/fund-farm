@@ -18,15 +18,8 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 dayjs.extend(isSameOrAfter);
 
-export const getBrowserTimeZone = (): string => {
-  if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return tz || DEFAULT_TZ;
-  }
-  return DEFAULT_TZ;
-};
-
-export const TZ: string = getBrowserTimeZone();
+// 基金净值与交易日统一使用北京时间，避免海外浏览器在跨日时把净值落到错误日期。
+export const TZ: string = DEFAULT_TZ;
 dayjs.tz.setDefault(TZ);
 export const nowInTz = (): Dayjs => dayjs().tz(TZ);
 export const toTz = (input?: string | number | Date | Dayjs | null): Dayjs => (input ? dayjs.tz(input, TZ) : nowInTz());

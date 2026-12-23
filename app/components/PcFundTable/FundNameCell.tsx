@@ -113,7 +113,7 @@ export const FundNameCell = memo(
           className="title-text flex flex-col justify-center min-w-0 flex-1 gap-1"
           role={onOpenCardDialog ? 'button' : undefined}
           tabIndex={onOpenCardDialog ? 0 : undefined}
-          title={onOpenCardDialog ? '查看基金详情' : original.isUpdated ? '今日净值已更新' : undefined}
+          title={onOpenCardDialog ? '查看基金详情' : original.isUpdated ? '净值已更新' : undefined}
           onClick={
             onOpenCardDialog
               ? (e) => {
@@ -189,7 +189,7 @@ export const FundNameCell = memo(
                       ✓
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>今日净值已更新</TooltipContent>
+                  <TooltipContent>净值已更新 {original.latestNavDate}</TooltipContent>
                 </Tooltip>
               )}
 

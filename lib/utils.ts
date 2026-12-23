@@ -19,3 +19,17 @@ export function formatMoney(value: number | string | null | undefined, decimals 
     maximumFractionDigits: decimals
   });
 }
+
+/** 金额与收益率都按显示精度判断正负，避免出现「-0.00」。 */
+export function earningsClass(value: number | null | undefined, masked = false) {
+  if (masked || !Number.isFinite(value)) return '';
+  return value >= 0.005 ? 'up' : value <= -0.005 ? 'down' : '';
+}
+
+export function formatEarnings(value: number | null | undefined, masked = false, isRate = false) {
+  if (masked) return '***';
+  if (!Number.isFinite(value)) return '—';
+  const tone = earningsClass(value);
+  const sign = tone === 'up' ? '+' : tone === 'down' ? '-' : '';
+  return sign + formatMoney(Math.abs(value)) + (isRate ? '%' : '');
+}

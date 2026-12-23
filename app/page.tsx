@@ -23,7 +23,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { toast as sonnerToast } from 'sonner';
 
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from '@/components/ui/empty';
-import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Announcement from './components/Announcement';
@@ -38,8 +37,9 @@ const UpdateChecker = dynamic(() => import('./components/UpdateChecker'), { ssr:
 import MarketIndexAccordion from './components/MarketIndexAccordion';
 import githubImg from './assets/github.svg';
 import { getAllValuationSeries, clearFund } from './lib/valuationTimeseries';
-import { aggregatePortfolioDailyEarnings } from './lib/dailyEarnings';
-import { loadHolidaysForYears, isTradingDay as isDateTradingDay } from './lib/tradingCalendar';
+import { aggregatePortfolioDailyEarnings, findDailyEarnings, mergeAllScopedDailyEarnings } from './lib/dailyEarnings';
+import { summarizeEarnings } from './lib/earningsPeriods';
+import { getProfitLabels, loadHolidaysForYears, isTradingDay as isDateTradingDay } from './lib/tradingCalendar';
 import { asyncPool } from './lib/asyncHelper';
 import { saveSqliteKey } from './lib/sqliteClient';
 import {
@@ -75,6 +75,7 @@ import ModalsLayer from './components/ModalsLayer';
 import {
   DEFAULT_SORT_RULES,
   SORT_DISPLAY_MODES,
+  DEFAULT_TZ,
   DCA_SCOPE_GLOBAL,
   SUMMARY_TAB_ID,
   SUMMARY_SOURCE_GLOBAL,
@@ -87,10 +88,8 @@ dayjs.extend(timezone);
 dayjs.extend(isSameOrAfter);
 
 import {
-  TZ,
   nowInTz,
   toTz,
-  formatDate,
   normalizeFundTagTheme,
   normalizeFundTagInstanceListFromInput,
   stripLegacyTagsFromFundObject,
@@ -104,7 +103,7 @@ import {
 
 import { dedupeByCode, normalizeCode, cleanCodeArray } from './lib/normalize';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn, formatEarnings, formatMoney } from '@/lib/utils';
 
 export default function HomePage() {
   const isAuthChecking = useAuthStore((s) => s.isChecking);
@@ -384,7 +383,9 @@ export default function HomePage() {
   const isSchedulingDcaRef = useRef(false);
   const isProcessingPendingRef = useRef(false);
 
-  const todayStr = formatDate();
+  const tradingDay = useTradingDay();
+  const { isTradingDay, today: todayStr, tradingDate, previousTradingDate } = tradingDay;
+  const { todayProfitLabel, yesterdayProfitLabel } = getProfitLabels(tradingDay);
 
   const isMobile = useIsMobile();
   const showGroupDropdown = isMobile ? showGroupDropdownMobile : showGroupDropdownPc;
@@ -428,9 +429,6 @@ export default function HomePage() {
   const shouldShowMarketIndex = (isMobile ? showMarketIndexMobile : showMarketIndexPc) || mainTab === 'market';
   const shouldShowGroupFundSearch = isMobile ? showGroupFundSearchMobile : showGroupFundSearchPc;
 
-  // 交易日检测（抽离到 useTradingDay）
-  const { isTradingDay } = useTradingDay();
-
   const activeGroupId =
     currentTab !== 'all' &&
     currentTab !== 'fav' &&
@@ -440,7 +438,7 @@ export default function HomePage() {
       : null;
 
   // 计算持仓收益（抽离至自定义 Hook 管理）
-  const { getHoldingProfit } = useHoldingProfit({ activeGroupId });
+  const { getHoldingProfit } = useHoldingProfit({ activeGroupId, tradingDay });
 
   const {
     groupsWithHoldings,
@@ -451,19 +449,6 @@ export default function HomePage() {
     summaryHoldingSourceGroupByCode,
     summaryCardItems
   } = useSummaryCalculations({ currentTab, setCurrentTab, getHoldingProfit });
-
-  const getHoldingProfitForTab = useCallback(
-    (fund, holding) => {
-      if (currentTab === SUMMARY_TAB_ID) {
-        const src = summaryHoldingSourceGroupByCode[fund?.code];
-        if (src === undefined) return null;
-        const scopeGid = src === SUMMARY_SOURCE_GLOBAL ? null : src;
-        return getHoldingProfit(fund, holding, scopeGid);
-      }
-      return getHoldingProfit(fund, holding);
-    },
-    [currentTab, summaryHoldingSourceGroupByCode, getHoldingProfit]
-  );
 
   /**
    * 全部/自选：当全局 holdings 无该基金持仓，但自定义分组存在持仓时，
@@ -519,26 +504,6 @@ export default function HomePage() {
     return { derived, linked, groupIdsByCode };
   }, [currentTab, activeGroupId, funds, holdings, groupHoldings, groups]);
 
-  useEffect(() => {
-    const linkedCodes = linkedHoldingsForAllFav?.linked;
-    if (!(linkedCodes instanceof Set) || linkedCodes.size === 0) return;
-    setFundDailyEarnings((prev) => {
-      if (!isPlainObject(prev)) return prev;
-      const globalBucket = prev[DAILY_EARNINGS_SCOPE_ALL];
-      if (!isPlainObject(globalBucket)) return prev;
-      const nextGlobalBucket = { ...globalBucket };
-      let changed = false;
-      for (const code of linkedCodes) {
-        if (code in nextGlobalBucket) {
-          delete nextGlobalBucket[code];
-          changed = true;
-        }
-      }
-      if (!changed) return prev;
-      return { ...prev, [DAILY_EARNINGS_SCOPE_ALL]: nextGlobalBucket };
-    });
-  }, [linkedHoldingsForAllFav, setFundDailyEarnings]);
-
   const currentFundDailyEarnings = useMemo(() => {
     if (!isPlainObject(fundDailyEarnings)) return {};
 
@@ -574,111 +539,57 @@ export default function HomePage() {
     }
 
     const out = { ...globalBucket };
-    const groupIdsByCode = linkedHoldingsForAllFav?.groupIdsByCode || {};
-
     for (const code of linkedCodes) {
-      const groupIds = isArray(groupIdsByCode[code]) ? groupIdsByCode[code] : [];
-      if (groupIds.length === 0) continue;
-
-      let fallbackPrincipalCurrent = 0;
-      for (const gid of groupIds) {
-        const h = groupHoldings?.[gid]?.[code];
-        if (!h) continue;
-        const share = Number(h.share);
-        const cost = Number(h.cost);
-        if (!Number.isFinite(share) || share <= 0) continue;
-        if (!Number.isFinite(cost) || cost <= 0) continue;
-        fallbackPrincipalCurrent += cost * share;
-      }
-
-      const byDate = new Map();
-      for (const gid of groupIds) {
-        const bucket = getScopeBucket(gid);
-        const list = bucket[code];
-        if (!isArray(list) || list.length === 0) continue;
-
-        for (const item of list) {
-          const date = item?.date ? String(item.date) : '';
-          const earnings = Number(item?.earnings);
-          const rate = Number(item?.rate);
-          const baseCostAmount = Number(item?.baseCostAmount);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-          if (!Number.isFinite(earnings)) continue;
-          const prev = byDate.get(date) || {
-            earnings: 0,
-            rowCount: 0,
-            singleRate: null,
-            rateCount: 0,
-            baseCostAmount: 0
-          };
-          prev.earnings += earnings;
-          prev.rowCount += 1;
-          if (Number.isFinite(rate)) {
-            prev.rateCount += 1;
-            if (prev.singleRate == null) prev.singleRate = rate;
-          }
-          if (Number.isFinite(baseCostAmount) && baseCostAmount > 0) {
-            prev.baseCostAmount += baseCostAmount;
-          }
-          byDate.set(date, prev);
-        }
-      }
-
-      if (byDate.size > 0) {
-        out[code] = [...byDate.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .map(([date, row]) => {
-            const earnings = row.earnings;
-            const baseCostAmount =
-              Number.isFinite(row.baseCostAmount) && row.baseCostAmount > 0 ? row.baseCostAmount : null;
-            let rate = null;
-            if (baseCostAmount != null) {
-              rate = (earnings / baseCostAmount) * 100;
-            } else if (row.rowCount === 1 && row.rateCount === 1 && Number.isFinite(row.singleRate)) {
-              rate = row.singleRate;
-            } else if (Number.isFinite(fallbackPrincipalCurrent) && fallbackPrincipalCurrent > 0) {
-              // 兼容旧数据：历史记录缺少快照且无 rate 时，用当前关联持仓成本兜底展示
-              rate = (earnings / fallbackPrincipalCurrent) * 100;
-            }
-            return { date, earnings, rate, baseCostAmount };
-          });
-      }
+      const sources = Object.fromEntries(
+        linkedHoldingsForAllFav.groupIdsByCode[code].map((gid) => [gid, getScopeBucket(gid)[code]])
+      );
+      out[code] = aggregatePortfolioDailyEarnings(sources);
     }
-
     return out;
   }, [fundDailyEarnings, activeGroupId, currentTab, summaryHoldingSourceGroupByCode, linkedHoldingsForAllFav]);
-  const portfolioDailySeries = useMemo(() => {
-    if (!isPlainObject(fundDailyEarnings)) return [];
-    const byDate = new Map();
-    Object.values(fundDailyEarnings).forEach((bucket) => {
-      if (!isPlainObject(bucket)) return;
-      Object.values(bucket).forEach((list) => {
-        if (!isArray(list) || list.length === 0) return;
-        list.forEach((item) => {
-          const date = item?.date ? String(item.date) : '';
-          const earnings = Number(item?.earnings);
-          const baseCostAmount = Number(item?.baseCostAmount);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-          if (!Number.isFinite(earnings)) return;
 
-          const prev = byDate.get(date) || { earnings: 0, baseCostAmount: 0 };
-          prev.earnings += earnings;
-          if (Number.isFinite(baseCostAmount) && baseCostAmount > 0) {
-            prev.baseCostAmount += baseCostAmount;
-          }
-          byDate.set(date, prev);
-        });
-      });
-    });
-    return [...byDate.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, data]) => ({
-        date,
-        earnings: data.earnings,
-        baseCostAmount: data.baseCostAmount > 0 ? data.baseCostAmount : null,
-        rate: null
-      }));
-  }, [fundDailyEarnings]);
+  const getHoldingProfitForTab = useCallback(
+    (fund, holding) => {
+      const code = fund?.code;
+      if (currentTab === SUMMARY_TAB_ID) {
+        const src = summaryHoldingSourceGroupByCode[code];
+        if (src === undefined) return null;
+        return getHoldingProfit(fund, holding, src === SUMMARY_SOURCE_GLOBAL ? null : src);
+      }
+      if (!linkedHoldingsForAllFav.linked.has(code)) return getHoldingProfit(fund, holding);
+
+      // 关联持仓在各自账本里还原申赎份额，避免用全局交易记录计算分组收益。
+      const positions = linkedHoldingsForAllFav.groupIdsByCode[code]
+        .map((gid) => getHoldingProfit(fund, groupHoldings[gid][code], gid))
+        .filter(Boolean);
+      if (!positions.length) return null;
+      const sum = (key: string) => positions.reduce((value, p) => value + (p[key] ?? 0), 0);
+      const updated = positions.filter((p) => p.profitToday != null);
+      const profitToday = updated.length ? sum('profitToday') : null;
+      const principalToday = updated.every((p) => p.principalToday > 0)
+        ? updated.reduce((total, p) => total + p.principalToday, 0)
+        : 0;
+      return {
+        amount: sum('amount'),
+        nav: positions[0].nav,
+        profitToday,
+        profitDate: positions[0].profitDate,
+        isEstimated: positions.some((p) => p.isEstimated),
+        principalToday,
+        dailyRate:
+          principalToday > 0
+            ? (profitToday / principalToday) * 100
+            : updated.length === 1
+              ? updated[0].dailyRate
+              : null,
+        profitTotal: positions.some((p) => p.profitTotal != null) ? sum('profitTotal') : null
+      };
+    },
+    [currentTab, summaryHoldingSourceGroupByCode, getHoldingProfit, linkedHoldingsForAllFav, groupHoldings]
+  );
+
+  const allDaily = useMemo(() => mergeAllScopedDailyEarnings(fundDailyEarnings), [fundDailyEarnings]);
+  const portfolioDailySeries = useMemo(() => aggregatePortfolioDailyEarnings(allDaily), [allDaily]);
 
   const holdingsForTabWithLinked = useMemo(() => {
     if (currentTab === SUMMARY_TAB_ID) return summaryMergedHoldings;
@@ -786,27 +697,25 @@ export default function HomePage() {
     holdingsForTabWithLinked,
     getHoldingProfitForTab,
     todayStr,
+    previousTradingDate,
     currentFundDailyEarnings
   });
 
-  const latestDailyByCode = useMemo(() => {
-    const out = {};
-    if (!isPlainObject(currentFundDailyEarnings)) return out;
-    for (const f of displayFunds) {
-      const code = f?.code;
-      if (!code) continue;
-      const list = currentFundDailyEarnings[code];
-      if (!isArray(list) || list.length === 0) continue;
-      const byDate = new Map();
-      for (const item of list) {
-        const date = item?.date ? String(item.date) : '';
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-        byDate.set(date, item);
-      }
-      out[code] = { byDate, last: list[list.length - 1] };
-    }
-    return out;
-  }, [currentFundDailyEarnings, displayFunds]);
+  const portfolioDailyScoped = useMemo(() => {
+    if (currentTab === SUMMARY_TAB_ID) return allDaily;
+    return Object.fromEntries(displayFunds.map(({ code }) => [code, currentFundDailyEarnings[code] ?? []]));
+  }, [currentTab, displayFunds, currentFundDailyEarnings, allDaily]);
+  const scopedDailySeries = useMemo(
+    () =>
+      currentTab === SUMMARY_TAB_ID ? portfolioDailySeries : aggregatePortfolioDailyEarnings(portfolioDailyScoped),
+    [currentTab, portfolioDailySeries, portfolioDailyScoped]
+  );
+  const portfolioEarningsScopeLabel =
+    currentTab === SUMMARY_TAB_ID
+      ? '汇总'
+      : displayFunds.length !== scopedFunds.length
+        ? '筛选结果'
+        : groupById.get(currentTab)?.name || (currentTab === 'fav' ? '自选' : '全部');
 
   // 分组内所有基金持仓金额之和，用于持仓占比（PC 端表格 + FundCard 更多区域共用）
   const groupTotalHoldingAmount = useMemo(() => {
@@ -873,14 +782,11 @@ export default function HomePage() {
           ? amount / groupTotalHoldingAmount
           : null;
       const holdingDaysValue = holding?.firstPurchaseDate
-        ? dayjs.tz(todayStr, TZ).diff(dayjs.tz(holding.firstPurchaseDate, TZ), 'day')
+        ? dayjs.tz(todayStr, DEFAULT_TZ).diff(dayjs.tz(holding.firstPurchaseDate, DEFAULT_TZ), 'day')
         : null;
 
       const profitToday = profit ? profit.profitToday : null;
-      const todayProfit =
-        profitToday == null
-          ? ''
-          : `${profitToday > 0 ? '+' : profitToday < 0 ? '-' : ''}${formatMoney(Math.abs(profitToday))}`;
+      const todayProfit = profitToday == null ? '' : formatEarnings(profitToday);
       const todayProfitValue = profitToday;
 
       const total = profit ? profit.profitTotal : null;
@@ -890,78 +796,18 @@ export default function HomePage() {
       const holdingCost = holdingCostValue == null ? '-' : formatMoney(holdingCostValue);
       const costNavValue = holding && isNumber(holding.cost) ? holding.cost : null;
       const costNav = costNavValue == null ? '—' : Number(costNavValue).toFixed(4);
-      const todayProfitPercent =
-        profitToday != null && profit?.principalToday > 0
-          ? `${profitToday > 0 ? '+' : profitToday < 0 ? '-' : ''}${Math.abs((profitToday / profit.principalToday) * 100).toFixed(2)}%`
-          : '';
+      const todayProfitPercent = profit?.dailyRate == null ? '' : formatEarnings(profit.dailyRate, false, true);
 
-      const latestNavDateStr = isString(f.jzrq) ? f.jzrq : '';
-      const dailyMeta = latestDailyByCode?.[f.code];
-      const dailyList = currentFundDailyEarnings?.[f.code];
-
-      // 解析昨日收益对应的记录（避免当晚更新今日净值后，“昨日收益”显示成“今日收益”）
-      let yesterdayMatchedDaily = null;
-      if (isArray(dailyList) && dailyList.length > 0) {
-        if (latestNavDateStr === todayStr) {
-          // 如果最新净值日期已更新为今天，昨日收益取今天之前的最后一个记录
-          for (let i = dailyList.length - 1; i >= 0; i--) {
-            if (dailyList[i]?.date && dailyList[i].date < todayStr) {
-              yesterdayMatchedDaily = dailyList[i];
-              break;
-            }
-          }
-        } else {
-          // 否则取最新净值日期对应的记录或最后一个记录
-          yesterdayMatchedDaily =
-            (latestNavDateStr ? dailyMeta?.byDate?.get(latestNavDateStr) || null : null) || dailyMeta?.last || null;
-        }
-      }
-
-      const yesterdayProfitVal =
-        yesterdayMatchedDaily && Number.isFinite(Number(yesterdayMatchedDaily.earnings))
-          ? Number(yesterdayMatchedDaily.earnings)
-          : null;
-      const yesterdayProfit =
-        yesterdayProfitVal == null
-          ? ''
-          : `${yesterdayProfitVal > 0 ? '+' : yesterdayProfitVal < 0 ? '-' : ''}${formatMoney(Math.abs(yesterdayProfitVal))}`;
-      const dailyBaseCostAmount =
-        yesterdayMatchedDaily &&
-        yesterdayMatchedDaily.baseCostAmount != null &&
-        yesterdayMatchedDaily.baseCostAmount !== '' &&
-        Number.isFinite(Number(yesterdayMatchedDaily.baseCostAmount))
-          ? Number(yesterdayMatchedDaily.baseCostAmount)
-          : null;
-      const derivedRateFromSnapshot =
-        yesterdayProfitVal != null && dailyBaseCostAmount != null && dailyBaseCostAmount > 0
-          ? (yesterdayProfitVal / dailyBaseCostAmount) * 100
-          : null;
-      const dailyRate =
-        yesterdayMatchedDaily &&
-        yesterdayMatchedDaily.rate != null &&
-        yesterdayMatchedDaily.rate !== '' &&
-        Number.isFinite(Number(yesterdayMatchedDaily.rate))
-          ? Number(yesterdayMatchedDaily.rate)
-          : derivedRateFromSnapshot;
+      const previous = findDailyEarnings(currentFundDailyEarnings?.[f.code], previousTradingDate);
+      const yesterdayProfitVal = previous?.earnings ?? null;
+      const yesterdayProfit = yesterdayProfitVal == null ? '' : formatEarnings(yesterdayProfitVal);
+      const yesterdaySecondLinePctValue = previous ? summarizeEarnings([previous]).rate : null;
       const yesterdayProfitPercentLine =
-        dailyRate != null
-          ? `${dailyRate > 0 ? '+' : dailyRate < 0 ? '-' : ''}${Math.abs(dailyRate).toFixed(2)}%`
-          : yesterdayProfitVal != null && principal > 0
-            ? `${yesterdayProfitVal > 0 ? '+' : yesterdayProfitVal < 0 ? '-' : ''}${Math.abs((yesterdayProfitVal / principal) * 100).toFixed(2)}%`
-            : '';
-      const yesterdaySecondLinePctValue =
-        dailyRate != null
-          ? dailyRate
-          : yesterdayProfitVal != null && principal > 0
-            ? (yesterdayProfitVal / principal) * 100
-            : null;
+        yesterdaySecondLinePctValue == null ? '' : formatEarnings(yesterdaySecondLinePctValue, false, true);
 
-      const holdingProfit =
-        total == null ? '' : `${total > 0 ? '+' : total < 0 ? '-' : ''}${formatMoney(Math.abs(total))}`;
+      const holdingProfit = total == null ? '' : formatEarnings(total);
       const holdingProfitPercent =
-        total != null && principal > 0
-          ? `${total > 0 ? '+' : total < 0 ? '-' : ''}${Math.abs((total / principal) * 100).toFixed(2)}%`
-          : '';
+        total != null && principal > 0 ? formatEarnings((total / principal) * 100, false, true) : '';
       const holdingProfitValue = total;
 
       const holdingProfitPercentValue = total != null && principal > 0 ? (total / principal) * 100 : null;
@@ -1008,7 +854,7 @@ export default function HomePage() {
         const rawStr = raw != null ? String(raw) : '';
         if (/^\d{4}-\d{2}-\d{2}/.test(rawStr)) return rawStr.slice(0, 10);
         const ts = Number(f.addedAt);
-        if (Number.isFinite(ts) && ts > 0) return dayjs.tz(ts, TZ).format('YYYY-MM-DD');
+        if (Number.isFinite(ts) && ts > 0) return dayjs.tz(ts, DEFAULT_TZ).format('YYYY-MM-DD');
         return '';
       })();
       const sinceAddedDate = (() => {
@@ -1068,10 +914,15 @@ export default function HomePage() {
         costNavValue,
         holdingDaysValue,
         todayProfit,
+        todayProfitLabel,
+        todayProfitDate: tradingDate,
+        isEstimatedProfit: profit?.isEstimated,
         todayProfitPercent,
         todayProfitValue,
         yesterdayProfit,
         yesterdayProfitValue: yesterdayProfitVal,
+        yesterdayProfitLabel,
+        yesterdayProfitDate: previousTradingDate,
         yesterdayProfitPercent: yesterdayProfitPercentLine,
         yesterdaySecondLinePctValue,
         holdingProfit,
@@ -1083,13 +934,16 @@ export default function HomePage() {
   }, [
     displayFunds,
     holdingsForTabWithLinked,
-    isTradingDay,
     todayStr,
     getHoldingProfitForTab,
     dcaPlansForTab,
     allEnabledDcaCodes,
     pendingCodesForTab,
-    latestDailyByCode,
+    currentFundDailyEarnings,
+    previousTradingDate,
+    tradingDate,
+    todayProfitLabel,
+    yesterdayProfitLabel,
     currentTab,
     summaryHoldingSourceGroupByCode,
     linkedHoldingsForAllFav,
@@ -1348,8 +1202,9 @@ export default function HomePage() {
           }
 
           writeCurrent(trade.fundCode, tradeGid, newShare, newCost, {
+            ...(current.dividendMethod ? { dividendMethod: current.dividendMethod } : {}),
             ...(current.firstPurchaseDate ? { firstPurchaseDate: current.firstPurchaseDate } : {}),
-            ...(trade.type === 'buy' && !current.firstPurchaseDate && result.date
+            ...(trade.type === 'buy' && !current.firstPurchaseDate && !current.share && result.date
               ? { firstPurchaseDate: result.date }
               : {})
           });
@@ -1591,8 +1446,9 @@ export default function HomePage() {
       {
         share: newShare,
         cost: newCost,
+        ...(current.dividendMethod ? { dividendMethod: current.dividendMethod } : {}),
         ...(current.firstPurchaseDate ? { firstPurchaseDate: current.firstPurchaseDate } : {}),
-        ...(isBuy && !current.firstPurchaseDate && data.date ? { firstPurchaseDate: data.date } : {})
+        ...(isBuy && !current.firstPurchaseDate && !current.share && data.date ? { firstPurchaseDate: data.date } : {})
       },
       tradeGid
     );
@@ -2079,8 +1935,7 @@ export default function HomePage() {
       const scoped = migrateDcaPlansToScoped(currentDcaPlans);
       const groupIdSet = new Set(storeState.groups.map((g) => g?.id).filter(Boolean));
 
-      const todayStrDynamic = formatDate();
-      const today = toTz(todayStrDynamic).startOf('day');
+      const today = toTz(todayStr).startOf('day');
       let nextPlans;
       try {
         nextPlans = JSON.parse(JSON.stringify(scoped));
@@ -2218,9 +2073,9 @@ export default function HomePage() {
     } finally {
       isSchedulingDcaRef.current = false;
     }
-  }, [isTradingDay, setDcaPlans]);
+  }, [isTradingDay, todayStr, setDcaPlans]);
 
-  const { refreshing, refreshCycleStartRef, manualRefresh, refreshAll } = useRefreshManager({
+  const { refreshing, manualRefresh, refreshAll } = useRefreshManager({
     scheduleDcaTrades,
     processPendingQueue
   });
@@ -3952,6 +3807,10 @@ export default function HomePage() {
     refreshing,
     user,
     portfolioDailySeries,
+    portfolioDailyScoped,
+    portfolioEarningsScopeLabel,
+    scopedDailySeries,
+    allDaily,
     maskAmounts,
     currentTab,
     // Settings
@@ -3982,7 +3841,6 @@ export default function HomePage() {
     pcBatchClearSelectionRef,
     mobileBatchClearSelectionRef,
     skipSyncRef,
-    refreshCycleStartRef,
     // Setters
     setPendingTrades,
     setHoldings,
@@ -4004,10 +3862,12 @@ export default function HomePage() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'var(--bg-gradient, #0f172a)'
+          background: 'var(--bg)'
         }}
       >
-        <Spinner className="size-9 text-primary" />
+        <span role="status" className="sr-only">
+          正在检查登录状态
+        </span>
       </div>
     );
   }
@@ -4052,7 +3912,6 @@ export default function HomePage() {
               refreshMs={refreshMs}
               manualRefresh={manualRefresh}
               fundsLength={funds.length}
-              refreshCycleStartRef={refreshCycleStartRef}
               theme={theme}
               handleThemeToggle={handleThemeToggle}
             />
@@ -4126,16 +3985,17 @@ export default function HomePage() {
                       <SummaryTabContent
                         funds={displayFunds}
                         holdings={holdingsForTabWithLinked}
-                        groups={groups}
+                        scope={portfolioEarningsScopeLabel}
                         getProfit={getHoldingProfitForTab}
                         summaryTabPortfolioTotals={summaryTabPortfolioTotals}
+                        tradingDay={tradingDay}
+                        dailySeries={scopedDailySeries}
                         navbarHeight={navbarHeight}
                         filterBarHeight={filterBarHeight}
                         isGroupSummarySticky={isGroupSummarySticky}
                         setIsGroupSummarySticky={setIsGroupSummarySticky}
                         maskAmounts={maskAmounts}
                         setMaskAmounts={setMaskAmounts}
-                        shouldShowMarketIndex={shouldShowMarketIndex}
                         summaryCardItems={summaryCardItems}
                         isMobile={isMobile}
                         startTransition={startTransition}
@@ -4145,17 +4005,15 @@ export default function HomePage() {
                       <GroupSummary
                         funds={displayFunds}
                         holdings={holdingsForTabWithLinked}
-                        portfolioTabId={currentTab}
-                        groups={groups}
+                        scope={portfolioEarningsScopeLabel}
                         getProfit={getHoldingProfitForTab}
-                        summaryTotalsOverride={null}
+                        tradingDay={tradingDay}
+                        dailySeries={scopedDailySeries}
                         stickyTop={navbarHeight + filterBarHeight + (isMobile ? -14 : 0)}
                         isSticky={isGroupSummarySticky}
                         onToggleSticky={(next) => setIsGroupSummarySticky(next)}
                         masked={maskAmounts}
                         onToggleMasked={() => setMaskAmounts((v) => !v)}
-                        shouldShowMarketIndex={shouldShowMarketIndex}
-                        navbarHeight={navbarHeight}
                       />
                     )}
                     {currentTab !== SUMMARY_TAB_ID && (

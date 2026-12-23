@@ -20,7 +20,7 @@ export interface SearchFundProps {
 export default function SearchFund({
   value,
   onSearch,
-  placeholder = '筛选当前分组基金名称、代码或标签...',
+  placeholder = '筛选名称、代码或标签',
   disabled = false
 }: SearchFundProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,34 +49,6 @@ export default function SearchFund({
               showClear ? 'pr-9' : ''
             )}
             ref={inputRef}
-            onBlur={() => {
-              // 仅在移动端键盘收起时恢复位置，避免 PC 端失焦时页面抖动跳跃
-              if (typeof window !== 'undefined' && window.innerWidth > 640) return;
-              const el = inputRef.current;
-              if (!el) return;
-              setTimeout(() => {
-                requestAnimationFrame(() => {
-                  requestAnimationFrame(() => {
-                    try {
-                      el.scrollIntoView({
-                        block: 'center',
-                        inline: 'nearest',
-                        behavior: 'smooth'
-                      });
-                    } catch {}
-
-                    try {
-                      const rect = el.getBoundingClientRect();
-                      const targetTop = window.scrollY + rect.top - (window.innerHeight / 2 - rect.height / 2);
-                      window.scrollTo({
-                        top: Math.max(0, targetTop),
-                        behavior: 'smooth'
-                      });
-                    } catch {}
-                  });
-                });
-              }, 220);
-            }}
           />
           {showClear && (
             <Tooltip>
@@ -85,7 +57,7 @@ export default function SearchFund({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 size-6 text-muted-foreground hover:text-foreground active:scale-95 transition-all"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 size-6 text-muted-foreground hover:text-foreground transition-colors"
                   aria-label="清空搜索"
                   onMouseDown={(e) => {
                     // 避免点击导致 input 失焦

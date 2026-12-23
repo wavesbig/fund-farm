@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { PROFIT_COLUMN_LABELS } from '@/app/constants';
 
 export interface EditModeContextType {
   isEditMode: boolean;
@@ -48,6 +49,14 @@ export const NON_FROZEN_COLUMN_IDS = [
   'estimateNav'
 ];
 
+export function defaultFundColumnOrder(ids: string[], hasHoldings: boolean) {
+  const changes = ['yesterdayChangePercent', 'estimateChangePercent'];
+  const first = hasHoldings
+    ? ['todayProfit', 'yesterdayProfit', 'holdingProfit', ...changes, 'holdingAmount']
+    : [...changes, 'latestNav', 'estimateNav', 'period1w', 'period1m', 'holdingAmount'];
+  return [...first.filter((id) => ids.includes(id)), ...ids.filter((id) => !first.includes(id))];
+}
+
 /** 已保存列显示偏好时，新增列默认隐藏；未保存时随「全展示」 */
 export const PC_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED = new Set([
   'dataSource',
@@ -76,8 +85,7 @@ export const COLUMN_HEADERS: Record<string, string> = {
   holdingCost: '持仓成本',
   costNav: '成本净值',
   holdingDays: '持有天数',
-  todayProfit: '当日收益',
-  yesterdayProfit: '昨日收益',
+  ...PROFIT_COLUMN_LABELS,
   holdingProfit: '持有收益'
 };
 

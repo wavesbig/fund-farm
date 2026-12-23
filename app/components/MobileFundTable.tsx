@@ -14,7 +14,10 @@ import {
 
 import ReactDOM from 'react-dom';
 import { toast as sonnerToast } from 'sonner';
-import { AnimatePresence, motion } from 'framer-motion';
+import { PROFIT_COLUMN_LABELS } from '@/app/constants';
+import { defaultFundColumnOrder } from './PcFundTable/types';
+import { ProfitCell, ProfitHeader } from './PcFundTable/ProfitColumn';
+import FitText from './FitText';
 import { useModalStore } from '../stores';
 import {
   flexRender,
@@ -40,7 +43,6 @@ import {
   Link2,
   Star,
   ArrowUpToLine,
-  Pencil,
   MoreHorizontal,
   ArrowDownLeft,
   ArrowUpRight,
@@ -144,8 +146,7 @@ const MOBILE_COLUMN_HEADERS = {
   holdingRatio: '持仓占比',
   costNav: '成本净值',
   holdingDays: '持有天数',
-  todayProfit: '当日收益',
-  yesterdayProfit: '昨日收益',
+  ...PROFIT_COLUMN_LABELS,
   holdingProfit: '持有收益',
   tags: '基金标签',
   actions: '操作'
@@ -358,15 +359,7 @@ function SortableRow({ row, children, disabled }) {
   };
 
   return (
-    <motion.div
-      ref={setNodeRef}
-      className="table-row-wrapper"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.15, ease: 'easeOut' }}
-      style={{ ...style, position: 'relative' }}
-    >
+    <div ref={setNodeRef} className="table-row-wrapper" style={{ ...style, position: 'relative' }}>
       <RowSortableContext.Provider
         value={{
           setActivatorNodeRef,
@@ -376,7 +369,7 @@ function SortableRow({ row, children, disabled }) {
       >
         {isFunction(children) ? children(setActivatorNodeRef, listeners) : children}
       </RowSortableContext.Provider>
-    </motion.div>
+    </div>
   );
 }
 
@@ -443,7 +436,7 @@ const MemoizedMobileTableRow = memo(
               WebkitTouchCallout: 'none',
               touchAction: isEditMode ? 'auto' : 'pan-x pan-y',
               ...(mobileGridLayout.gridTemplateColumns
-                ? { gridTemplateColumns: mobileGridLayout.gridTemplateColumns }
+                ? { gridTemplateColumns: mobileGridLayout.gridTemplateColumns, columnGap: 12 }
                 : {})
             }}
             onContextMenu={(e) => e.preventDefault()}
@@ -484,7 +477,10 @@ const MemoizedMobileTableRow = memo(
               const alignClass = getAlignClass(columnId);
               const cellClassName = (cell.column.columnDef.meta as any)?.cellClassName || '';
               const isLastColumn = cellIndex === row.getVisibleCells().length - 1;
-              const style: React.CSSProperties = isLastColumn ? { paddingRight: LAST_COLUMN_EXTRA } : {};
+              const style: React.CSSProperties = {
+                gridArea: 'auto',
+                paddingRight: isLastColumn ? LAST_COLUMN_EXTRA : undefined
+              };
               if (cellIndex === 0) {
                 if (index % 2 !== 0) {
                   style.background = 'var(--table-row-alt-bg)';
@@ -849,35 +845,22 @@ const MobileFundTable = memo(function MobileFundTable({
 
   const currentGroupMobile = configByGroup[groupKey];
   const showFullFundName = currentGroupMobile?.mobileShowFullFundName ?? false;
-  const defaultOrder = [...MOBILE_NON_FROZEN_COLUMN_IDS];
-  const defaultVisibility: Record<string, boolean> = (() => {
-    const o: Record<string, boolean> = {};
-    MOBILE_NON_FROZEN_COLUMN_IDS.forEach((id) => {
-      o[id] = MOBILE_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED.has(id) ? false : true;
-    });
-    return o;
-  })();
+  const hasHoldings = data.some((row) => row.holdingShareValue > 0);
 
-  const mobileColumnOrder = (() => {
-    const order = currentGroupMobile?.mobileTableColumnOrder ?? defaultOrder;
-    if (!isArray(order) || order.length === 0) return [...MOBILE_NON_FROZEN_COLUMN_IDS];
+  const mobileColumnOrder = useMemo(() => {
+    const order = currentGroupMobile?.mobileTableColumnOrder;
+    if (!isArray(order) || order.length === 0) return defaultFundColumnOrder(MOBILE_NON_FROZEN_COLUMN_IDS, hasHoldings);
     const valid = order.filter((id: string) => MOBILE_NON_FROZEN_COLUMN_IDS.includes(id));
     const missing = MOBILE_NON_FROZEN_COLUMN_IDS.filter((id) => !valid.includes(id));
     return [...valid, ...missing];
-  })();
-  const mobileColumnVisibility: Record<string, boolean> = (() => {
-    const vis = currentGroupMobile?.mobileTableColumnVisibility ?? null;
-    if (vis && isObject(vis) && Object.keys(vis).length > 0) {
-      const next: Record<string, boolean> = { ...vis };
-      MOBILE_NON_FROZEN_COLUMN_IDS.forEach((id) => {
-        if (next[id] === undefined) {
-          next[id] = MOBILE_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED.has(id) ? false : true;
-        }
-      });
-      return next;
-    }
-    return defaultVisibility;
-  })();
+  }, [currentGroupMobile?.mobileTableColumnOrder, hasHoldings]);
+  const mobileColumnVisibility: Record<string, boolean> = useMemo(() => {
+    const next = { ...currentGroupMobile?.mobileTableColumnVisibility };
+    MOBILE_NON_FROZEN_COLUMN_IDS.forEach((id) => {
+      if (next[id] === undefined) next[id] = !MOBILE_COLUMNS_DEFAULT_HIDDEN_IF_PERSONALIZED.has(id);
+    });
+    return next;
+  }, [currentGroupMobile?.mobileTableColumnVisibility]);
   const dataSourceEnabled = !isEditMode && mobileColumnVisibility?.dataSource !== false;
   const dataSourceAccuracyLabels = useDataSourceAccuracyLabels(data, dataSourceEnabled);
 
@@ -1004,7 +987,7 @@ const MobileFundTable = memo(function MobileFundTable({
     return () => root.removeEventListener('selectstart', onSelectStart, { capture: true });
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = tableContainerRef.current;
     if (!el) return;
     const updateWidth = () => setTableContainerWidth(el.clientWidth || 0);
@@ -1186,34 +1169,8 @@ const MobileFundTable = memo(function MobileFundTable({
     };
   }, [showPortalHeader]);
 
-  const NAME_CELL_WIDTH = 140;
   const GAP = 12;
   const LAST_COLUMN_EXTRA = 12;
-  const FALLBACK_WIDTHS = {
-    fundName: 140,
-    [EDIT_MOVE_TO_FRONT_COL]: 72,
-    [EDIT_DRAG_COL]: 72,
-    tags: 120,
-    relatedSector: 110,
-    period1w: 72,
-    period1m: 72,
-    period3m: 72,
-    period6m: 72,
-    period1y: 72,
-    latestNav: 72,
-    estimateNav: 72,
-    yesterdayChangePercent: 78,
-    estimateChangePercent: 82,
-    sinceAddedChangePercent: 80,
-    totalChangePercent: 80,
-    holdingDays: 68,
-    todayProfit: 80,
-    yesterdayProfit: 80,
-    holdingProfit: 80,
-    holdingCost: 80,
-    costNav: 70,
-    actions: 110
-  };
 
   const relatedSectorEnabled = mobileColumnVisibility?.relatedSector !== false;
   const relatedSectorCacheRef = useRef(new Map());
@@ -1450,51 +1407,26 @@ const MobileFundTable = memo(function MobileFundTable({
   }, [periodReturnsEnabled, data]);
 
   const columnWidthMap: Record<string, number> = useMemo(() => {
-    const visibleNonNameIds = mobileColumnOrder.filter((id) => mobileColumnVisibility[id] !== false);
-    const nonNameCount = visibleNonNameIds.length;
-
-    const mapWithEditAndData = (fundNameWidth: number, w: number): Record<string, number> => {
-      const map: Record<string, number> = {
-        fundName: fundNameWidth,
-        [EDIT_MOVE_TO_FRONT_COL]: w,
-        [EDIT_DRAG_COL]: w
-      };
-      MOBILE_NON_FROZEN_COLUMN_IDS.forEach((id) => {
-        map[id] = id === 'actions' ? Math.max(105, w) : w;
-      });
-      return map;
+    const width = tableContainerWidth || 350;
+    const visibleCount = mobileColumnOrder.filter((id) => mobileColumnVisibility[id] !== false).length;
+    const count = isEditMode ? 2 : Math.min(visibleCount, width >= 470 ? 3 : 2);
+    // 先为日期和金额保留完整的可用宽度，再将较宽屏幕的余量分给基金名称。
+    const nameWidth = isEditMode ? Math.max(200, width - 172) : Math.min(182, Math.round(width * 0.43));
+    const remaining = width - nameWidth - count * GAP - LAST_COLUMN_EXTRA;
+    const cellWidth = Math.max(64, Math.floor(remaining / Math.max(1, count)));
+    const widths: Record<string, number> = {
+      fundName: count ? nameWidth : width - LAST_COLUMN_EXTRA,
+      [EDIT_MOVE_TO_FRONT_COL]: cellWidth,
+      [EDIT_DRAG_COL]: cellWidth
     };
-
-    if (isEditMode && tableContainerWidth > 0) {
-      let fundNameWidth = NAME_CELL_WIDTH;
-      if (nonNameCount >= 3) {
-        const remainingThree = tableContainerWidth - NAME_CELL_WIDTH - 3 * GAP - LAST_COLUMN_EXTRA;
-        const widthOfOneInThreeLayout = Math.max(48, Math.floor(remainingThree / 3));
-        fundNameWidth = NAME_CELL_WIDTH + widthOfOneInThreeLayout;
-      }
-      const gapTotal = 2 * GAP;
-      const remaining = tableContainerWidth - fundNameWidth - gapTotal - LAST_COLUMN_EXTRA;
-      const w = Math.max(48, Math.floor(remaining / 2));
-      return mapWithEditAndData(fundNameWidth, w);
-    }
-
-    if (tableContainerWidth > 0 && nonNameCount > 0) {
-      const gapTotal = nonNameCount >= 3 ? 3 * GAP : nonNameCount * GAP;
-      const remaining = tableContainerWidth - NAME_CELL_WIDTH - gapTotal - LAST_COLUMN_EXTRA;
-      const divisor = nonNameCount >= 3 ? 3 : nonNameCount;
-      const otherColumnWidth = Math.max(48, Math.floor(remaining / divisor));
-      return mapWithEditAndData(NAME_CELL_WIDTH, otherColumnWidth);
-    }
-
-    if (isEditMode && nonNameCount >= 3) {
-      const w = FALLBACK_WIDTHS.relatedSector;
-      return { ...FALLBACK_WIDTHS, fundName: NAME_CELL_WIDTH + w };
-    }
-    return { ...FALLBACK_WIDTHS };
+    MOBILE_NON_FROZEN_COLUMN_IDS.forEach((id) => {
+      widths[id] = id === 'actions' ? Math.max(128, cellWidth) : cellWidth;
+    });
+    return widths;
   }, [tableContainerWidth, mobileColumnOrder, mobileColumnVisibility, isEditMode]);
 
   const handleResetMobileColumnOrder = () => {
-    setMobileColumnOrder([...MOBILE_NON_FROZEN_COLUMN_IDS]);
+    setMobileColumnOrder(null);
   };
   const handleResetMobileColumnVisibility = () => {
     const allVisible = {};
@@ -1651,7 +1583,14 @@ const MobileFundTable = memo(function MobileFundTable({
     return (
       <div
         className="name-cell-content"
-        style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: isCustomGroupTab ? 0 : -4 }}
+        style={{
+          display: 'flex',
+          width: '100%',
+          minWidth: 0,
+          alignItems: 'center',
+          gap: 4,
+          marginLeft: isCustomGroupTab ? 0 : -4
+        }}
       >
         {isGroupTab ? (
           showGroupDeleteButton ? (
@@ -1669,7 +1608,9 @@ const MobileFundTable = memo(function MobileFundTable({
           ) : null
         ) : (
           <button
-            className={`icon-button fav-button active:scale-95 transition-all ${isFavorites ? 'active' : ''}`}
+            type="button"
+            aria-label={isFavorites ? '取消自选' : '添加自选'}
+            className="flex h-8 w-5 shrink-0 items-center justify-center"
             onClick={(e) => {
               e.stopPropagation?.();
               onToggleFavoriteRef.current?.(original);
@@ -1685,7 +1626,7 @@ const MobileFundTable = memo(function MobileFundTable({
             />
           </button>
         )}
-        <div className="title-text">
+        <div className="title-text min-w-0 flex-1">
           <span
             className={`name-text ${showFullFundName ? 'show-full' : ''}`}
             style={onOpenCardSheet ? { cursor: 'pointer' } : undefined}
@@ -1724,9 +1665,9 @@ const MobileFundTable = memo(function MobileFundTable({
             <ConsecutiveTrendBadge trend={fundExtraDataByCode?.[code]?.consecutiveTrend} />
           </span>
           {holdingAmountDisplay ? (
-            <div className="inline-flex items-center gap-1 mt-0.5 flex-wrap">
+            <div className="flex min-w-0 items-center gap-1">
               <span
-                className="inline-flex items-center gap-1 py-0.5 px-1.5 rounded text-xs font-mono font-medium text-foreground bg-white/5 border border-border/70 active:bg-primary/10 active:border-primary/30 transition-all cursor-pointer select-none"
+                className="flex min-w-0 flex-1 items-center gap-1 text-xs font-medium text-muted-foreground underline decoration-border underline-offset-2 cursor-pointer"
                 role="button"
                 tabIndex={0}
                 title="点击进行持仓操作（加仓/减仓/定投/编辑/记录等）"
@@ -1741,9 +1682,9 @@ const MobileFundTable = memo(function MobileFundTable({
                   }
                 }}
               >
-                <span className="text-muted-foreground text-[10px]">持仓</span>
-                <span>{masked ? <span className="mask-text">******</span> : holdingAmountDisplay}</span>
-                <Pencil className="size-2.5 text-muted-foreground opacity-80" />
+                <FitText maxFontSize={12} minFontSize={8}>
+                  {masked ? '******' : holdingAmountDisplay}
+                </FitText>
                 {hasPending && <span className="pending-indicator">待</span>}
                 {hasDca && <span className="dca-indicator">定</span>}
                 {isUpdated && <span className="updated-indicator">✓</span>}
@@ -1853,10 +1794,10 @@ const MobileFundTable = memo(function MobileFundTable({
               </DropdownMenu>
             </div>
           ) : code ? (
-            <div className="inline-flex items-center gap-1.5 flex-wrap mt-0.5">
-              <span className="muted code-text font-mono text-xs">{code}</span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="muted code-text text-xs tabular-nums">{code}</span>
               <span
-                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary border border-primary/25 active:bg-primary/25 transition-colors cursor-pointer select-none"
+                className="text-xs font-medium text-primary whitespace-nowrap cursor-pointer"
                 role="button"
                 tabIndex={0}
                 title="设置持仓"
@@ -1871,7 +1812,7 @@ const MobileFundTable = memo(function MobileFundTable({
                   }
                 }}
               >
-                <span>+设置持仓</span>
+                <span>+ 持仓</span>
               </span>
 
               {/* 移动端无持仓基金快捷操作菜单 */}
@@ -1992,7 +1933,10 @@ const MobileFundTable = memo(function MobileFundTable({
               );
             }
             return (
-              <div className="flex items-center w-full gap-1.5">
+              <span className="flex items-center w-full gap-1">
+                <span className="font-medium">
+                  基金<span className="max-[360px]:sr-only">名称</span>
+                </span>
                 <button
                   type="button"
                   className="inline-flex items-center justify-center size-7 rounded text-muted-foreground/80 hover:text-foreground hover:bg-muted/60 active:scale-95 transition-all cursor-pointer"
@@ -2017,7 +1961,7 @@ const MobileFundTable = memo(function MobileFundTable({
                 >
                   <ListChecks className="size-3.5" strokeWidth={1.8} />
                 </button>
-              </div>
+              </span>
             );
           },
           cell: (info) => (
@@ -2657,50 +2601,7 @@ const MobileFundTable = memo(function MobileFundTable({
         {
           accessorKey: 'totalChangePercent',
           header: '估算收益',
-          cell: (info) => {
-            const original = info.row.original || {};
-            const value = original.estimateProfitValue;
-            const hasProfit = value != null;
-            const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-            const amountStr = hasProfit ? (original.estimateProfit ?? '') : '—';
-            const percentStr = original.estimateProfitPercent ?? '';
-
-            return (
-              <div style={{ width: '100%' }}>
-                <span className={cls} style={{ display: 'block', width: '100%', fontWeight: 700 }}>
-                  <span
-                    style={{
-                      fontSize: 'clamp(15.5px, 4.2vw, 17.5px)',
-                      display: 'block',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-                  </span>
-                </span>
-                {hasProfit && percentStr && !masked ? (
-                  <span
-                    className={`${cls} estimate-profit-percent`}
-                    style={{ display: 'block', width: '100%', fontSize: '0.75em', opacity: 0.9, fontWeight: 500 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 'clamp(13px, 3.2vw, 14.5px)',
-                        display: 'block',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}
-                    >
-                      {percentStr}
-                    </span>
-                  </span>
-                ) : null}
-              </div>
-            );
-          },
+          cell: (info) => <ProfitCell row={info.row.original} field="estimateProfit" masked={masked} />,
           meta: { align: 'right', cellClassName: 'total-change-cell', width: columnWidthMap.totalChangePercent }
         },
         {
@@ -2722,149 +2623,20 @@ const MobileFundTable = memo(function MobileFundTable({
         },
         {
           accessorKey: 'todayProfit',
-          header: '当日收益',
-          cell: (info) => {
-            const original = info.row.original || {};
-            const value = original.todayProfitValue;
-            const hasProfit = value != null;
-            const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-            const amountStr = hasProfit ? (info.getValue() ?? '') : '—';
-            const percentStr = original.todayProfitPercent ?? '';
-            return (
-              <div style={{ width: '100%' }}>
-                <span className={cls} style={{ display: 'block', width: '100%', fontWeight: 700 }}>
-                  <span
-                    style={{
-                      fontSize: 'clamp(15.5px, 4.2vw, 17.5px)',
-                      display: 'block',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-                  </span>
-                </span>
-                {percentStr && !masked ? (
-                  <span
-                    className={`${cls} today-profit-percent`}
-                    style={{ display: 'block', width: '100%', fontSize: '0.75em', opacity: 0.9, fontWeight: 500 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 'clamp(13px, 3.2vw, 14.5px)',
-                        display: 'block',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}
-                    >
-                      {percentStr}
-                    </span>
-                  </span>
-                ) : null}
-              </div>
-            );
-          },
+          header: ProfitHeader,
+          cell: (info) => <ProfitCell row={info.row.original} field="todayProfit" masked={masked} />,
           meta: { align: 'right', cellClassName: 'profit-cell', width: columnWidthMap.todayProfit }
         },
         {
           accessorKey: 'yesterdayProfit',
-          header: '昨日收益',
-          cell: (info) => {
-            const original = info.row.original || {};
-            const value = original.yesterdayProfitValue;
-            const hasProfit = value != null;
-            const cls = hasProfit ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-            const amountStr = hasProfit ? (info.getValue() ?? '') : '—';
-            const percentStr = original.yesterdayProfitPercent ?? '';
-            const pctVal = original.yesterdaySecondLinePctValue;
-            const pctCls =
-              pctVal != null && Number.isFinite(pctVal) ? (pctVal > 0 ? 'up' : pctVal < 0 ? 'down' : '') : 'muted';
-            return (
-              <div style={{ width: '100%' }}>
-                <span className={cls} style={{ display: 'block', width: '100%', fontWeight: 700 }}>
-                  <span
-                    style={{
-                      fontSize: 'clamp(15.5px, 4.2vw, 17.5px)',
-                      display: 'block',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {masked && hasProfit ? <span className="mask-text">******</span> : amountStr}
-                  </span>
-                </span>
-                {percentStr && !masked ? (
-                  <span
-                    className={`${pctCls} yesterday-profit-percent`}
-                    style={{ display: 'block', width: '100%', fontSize: '0.75em', opacity: 0.9, fontWeight: 500 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 'clamp(13px, 3.2vw, 14.5px)',
-                        display: 'block',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}
-                    >
-                      {percentStr}
-                    </span>
-                  </span>
-                ) : null}
-              </div>
-            );
-          },
-          meta: { align: 'right', cellClassName: 'yesterday-profit-cell', width: columnWidthMap.yesterdayProfit ?? 80 }
+          header: ProfitHeader,
+          cell: (info) => <ProfitCell row={info.row.original} field="yesterdayProfit" masked={masked} />,
+          meta: { align: 'right', cellClassName: 'yesterday-profit-cell', width: columnWidthMap.yesterdayProfit }
         },
         {
           accessorKey: 'holdingProfit',
           header: '持有收益',
-          cell: (info) => {
-            const original = info.row.original || {};
-            const value = original.holdingProfitValue;
-            const hasTotal = value != null;
-            const cls = hasTotal ? (value > 0 ? 'up' : value < 0 ? 'down' : '') : 'muted';
-            const amountStr = hasTotal ? (info.getValue() ?? '') : '—';
-            const percentStr = original.holdingProfitPercent ?? '';
-            return (
-              <div style={{ width: '100%' }}>
-                <span className={cls} style={{ display: 'block', width: '100%', fontWeight: 700 }}>
-                  <span
-                    style={{
-                      fontSize: 'clamp(15.5px, 4.2vw, 17.5px)',
-                      display: 'block',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {masked && hasTotal ? <span className="mask-text">******</span> : amountStr}
-                  </span>
-                </span>
-                {percentStr && !masked ? (
-                  <span
-                    className={`${cls} holding-profit-percent`}
-                    style={{ display: 'block', width: '100%', fontSize: '0.75em', opacity: 0.9, fontWeight: 500 }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 'clamp(13px, 3.2vw, 14.5px)',
-                        display: 'block',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}
-                    >
-                      {percentStr}
-                    </span>
-                  </span>
-                ) : null}
-              </div>
-            );
-          },
+          cell: (info) => <ProfitCell row={info.row.original} field="holdingProfit" masked={masked} />,
           meta: { align: 'right', cellClassName: 'holding-cell', width: columnWidthMap.holdingProfit }
         },
         {
@@ -3090,7 +2862,7 @@ const MobileFundTable = memo(function MobileFundTable({
       positions.push(acc);
     }
     snapPositionsRef.current = positions;
-  }, [headerGroup?.headers?.length, columnWidthMap, mobileColumnOrder, isEditMode]);
+  }, [headerGroup?.headers]);
 
   useEffect(() => {
     const el = tableContainerRef.current;
@@ -3132,7 +2904,7 @@ const MobileFundTable = memo(function MobileFundTable({
       gridTemplateColumns: widths.map((w) => `${w}px`).join(' '),
       minWidth: widths.reduce((a, b) => a + b, 0) + (widths.length - 1) * gap
     };
-  }, [headerGroup?.headers, columnWidthMap]);
+  }, [headerGroup?.headers]);
 
   const getPinClass = useCallback(
     (columnId, isHeader) => {
@@ -3182,7 +2954,7 @@ const MobileFundTable = memo(function MobileFundTable({
         className="table-header-row mobile-fund-table-header"
         style={
           mobileGridLayout.gridTemplateColumns
-            ? { gridTemplateColumns: mobileGridLayout.gridTemplateColumns }
+            ? { gridTemplateColumns: mobileGridLayout.gridTemplateColumns, columnGap: 12 }
             : undefined
         }
       >
@@ -3237,6 +3009,7 @@ const MobileFundTable = memo(function MobileFundTable({
               }}
             >
               <div
+                className={columnId === 'todayProfit' || columnId === 'yesterdayProfit' ? 'profit-header' : undefined}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -3258,12 +3031,13 @@ const MobileFundTable = memo(function MobileFundTable({
                 )}
                 {isSortEnabled && (
                   <span
+                    className="column-sort-icon"
+                    aria-hidden="true"
                     style={{
                       display: 'inline-flex',
                       flexDirection: 'column',
                       lineHeight: 1,
-                      fontSize: '11px',
-                      opacity: isSorted ? 1 : 0.3
+                      opacity: isSorted ? 1 : 0.55
                     }}
                   >
                     <span style={{ opacity: isSorted && sortOrder === 'asc' ? 1 : 0.3 }}>▲</span>
@@ -3385,38 +3159,36 @@ const MobileFundTable = memo(function MobileFundTable({
                 autoScroll={false}
               >
                 <SortableContext items={data.map((item: any) => item.code)} strategy={verticalListSortingStrategy}>
-                  <AnimatePresence>
-                    {tableRows.map((row, index) => (
-                      <MemoizedMobileTableRow
-                        key={row.original.code || row.id}
-                        row={row}
-                        index={index}
-                        sortBy={sortBy}
-                        isEditMode={isEditMode}
-                        mobileGridLayout={mobileGridLayout}
-                        isFavorites={favorites?.has?.(row.original.code)}
-                        isSelected={editSelectedCodes?.has?.(row.original.code)}
-                        masked={masked}
-                        periodReturns={periodReturnsByCode[row.original.code]}
-                        relatedSector={relatedSectorByCode[row.original.code]}
-                        sectorQuote={
-                          relatedSectorByCode[row.original.code]
-                            ? sectorQuoteByLabel[String(relatedSectorByCode[row.original.code]).trim()]
-                            : null
-                        }
-                        fundExtraData={fundExtraDataByCode[row.original.code]}
-                        tableColumnOrder={tableColumnOrder}
-                        tableColumnVisibility={tableColumnVisibility}
-                        getPinClass={getPinClass}
-                        getAlignClass={getAlignClass}
-                        LAST_COLUMN_EXTRA={LAST_COLUMN_EXTRA}
-                        editLongPressRef={editLongPressRef}
-                        clearEditLongPressTimer={clearEditLongPressTimer}
-                        setIsEditMode={setIsEditMode}
-                        setEditSelectedCodes={setEditSelectedCodes}
-                      />
-                    ))}
-                  </AnimatePresence>
+                  {tableRows.map((row, index) => (
+                    <MemoizedMobileTableRow
+                      key={row.original.code || row.id}
+                      row={row}
+                      index={index}
+                      sortBy={sortBy}
+                      isEditMode={isEditMode}
+                      mobileGridLayout={mobileGridLayout}
+                      isFavorites={favorites?.has?.(row.original.code)}
+                      isSelected={editSelectedCodes?.has?.(row.original.code)}
+                      masked={masked}
+                      periodReturns={periodReturnsByCode[row.original.code]}
+                      relatedSector={relatedSectorByCode[row.original.code]}
+                      sectorQuote={
+                        relatedSectorByCode[row.original.code]
+                          ? sectorQuoteByLabel[String(relatedSectorByCode[row.original.code]).trim()]
+                          : null
+                      }
+                      fundExtraData={fundExtraDataByCode[row.original.code]}
+                      tableColumnOrder={tableColumnOrder}
+                      tableColumnVisibility={tableColumnVisibility}
+                      getPinClass={getPinClass}
+                      getAlignClass={getAlignClass}
+                      LAST_COLUMN_EXTRA={LAST_COLUMN_EXTRA}
+                      editLongPressRef={editLongPressRef}
+                      clearEditLongPressTimer={clearEditLongPressTimer}
+                      setIsEditMode={setIsEditMode}
+                      setEditSelectedCodes={setEditSelectedCodes}
+                    />
+                  ))}
                 </SortableContext>
               </DndContext>
             )}

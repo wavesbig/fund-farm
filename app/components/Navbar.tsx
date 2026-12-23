@@ -10,8 +10,6 @@ import BrandLogo from './BrandLogo';
 import { Moon, Sun } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { useTheme } from '../hooks/useTheme';
 
 const GITHUB_REPO_URL = process.env.NEXT_PUBLIC_GITHUB_REPO_URL || 'https://github.com/wavesbig/fund-farm';
 
@@ -36,9 +34,8 @@ export interface NavbarProps {
   refreshMs: number;
   manualRefresh: () => void;
   fundsLength: number;
-  refreshCycleStartRef?: RefObject<number>;
-  theme?: string;
-  handleThemeToggle?: () => void;
+  theme: string;
+  handleThemeToggle: () => void;
   userAvatar?: string | null;
 }
 
@@ -63,19 +60,12 @@ export const Navbar = memo(function Navbar({
   refreshMs,
   manualRefresh,
   fundsLength,
-  refreshCycleStartRef,
-  theme: themeProp,
-  handleThemeToggle: handleThemeToggleProp,
+  theme,
+  handleThemeToggle,
   userAvatar
 }: NavbarProps) {
-  // 优雅降级：支持优先使用外部传入的主题状态，亦可直接使用 Hook
-  const themeHook = useTheme();
-  const theme = themeProp ?? themeHook.theme;
-  const handleThemeToggle = handleThemeToggleProp ?? themeHook.handleThemeToggle;
-
   return (
     <header className="navbar" ref={navbarRef}>
-      {refreshing && <div className="loading-bar" />}
       <div
         className="navbar-inner"
         style={{
@@ -123,7 +113,7 @@ export const Navbar = memo(function Navbar({
                     src={githubImg}
                     width={18}
                     height={18}
-                    className="opacity-70 hover:opacity-100 transition-opacity"
+                    className="opacity-70 hover:opacity-100 [[data-theme=light]_&]:brightness-0"
                   />
                 </Button>
               </TooltipTrigger>
@@ -133,13 +123,11 @@ export const Navbar = memo(function Navbar({
             </Tooltip>
           )}
 
-          {/* 刷新按钮（进度环已归一化为 34px 同心圆角） */}
           <RefreshButton
             refreshMs={refreshMs}
             manualRefresh={manualRefresh}
             refreshing={refreshing}
             fundsLength={fundsLength}
-            refreshCycleStartRef={refreshCycleStartRef}
           />
 
           {/* 主题切换按钮 */}
@@ -152,28 +140,7 @@ export const Navbar = memo(function Navbar({
                 aria-label={theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题'}
                 onClick={handleThemeToggle}
               >
-                <span className="grid place-items-center size-4 overflow-hidden">
-                  <span
-                    className={cn(
-                      '[grid-area:1/1] transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:scale-100 motion-reduce:blur-[0px]',
-                      theme === 'dark'
-                        ? 'scale-100 opacity-100 blur-[0px]'
-                        : 'scale-[0.25] opacity-0 blur-[4px] pointer-events-none'
-                    )}
-                  >
-                    <Sun className="size-4" strokeWidth={1.8} />
-                  </span>
-                  <span
-                    className={cn(
-                      '[grid-area:1/1] transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:scale-100 motion-reduce:blur-[0px]',
-                      theme === 'dark'
-                        ? 'scale-[0.25] opacity-0 blur-[4px] pointer-events-none'
-                        : 'scale-100 opacity-100 blur-[0px]'
-                    )}
-                  >
-                    <Moon className="size-4" strokeWidth={1.8} />
-                  </span>
-                </span>
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
