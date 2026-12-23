@@ -44,6 +44,7 @@ export function FundDetailDialog({
       }}
     >
       <DialogContent
+        aria-describedby={undefined}
         className="sm:max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden"
         onPointerDownOutside={(e) => {
           if (document.body.hasAttribute('data-photo-viewer-open')) {

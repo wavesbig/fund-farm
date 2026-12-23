@@ -238,7 +238,13 @@ export default function FundDailyEarningsDetailModal({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={handleOpenChange} direction="bottom">
-        <DrawerContent className="glass" defaultHeight="70vh" minHeight="40vh" maxHeight="90vh">
+        <DrawerContent
+          aria-describedby={undefined}
+          className="glass"
+          defaultHeight="70vh"
+          minHeight="40vh"
+          maxHeight="90vh"
+        >
           <DrawerHeader className="flex flex-row items-center justify-between gap-2 py-3">
             <DrawerTitle className="flex items-center gap-2.5 text-left">
               <span>{title}</span>
@@ -258,6 +264,7 @@ export default function FundDailyEarningsDetailModal({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         showCloseButton={false}
         className="glass card modal"
         overlayClassName="modal-overlay"
