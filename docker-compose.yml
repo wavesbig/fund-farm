@@ -13,3 +13,5 @@ services:
       # 默认管理员账号名与密码（可选：若配置则自动作为初始凭据，无需首次手动引导设置）
       # APP_USERNAME: admin
       # APP_PASSWORD: your_secure_password
+      # MCP 只读监控接口密钥（可选，供 Muse 等 MCP 客户端访问 /api/mcp）
+      # MCP_API_KEY: your_mcp_api_key_here

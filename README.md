@@ -117,10 +117,76 @@ docker compose up -d --build
 | :--- | :---: | :---: | :--- |
 | `APP_USERNAME` | 可选 | `admin` | 默认管理员账号名（Docker 部署时若配合 `APP_PASSWORD` 可直接跳过首次引导设置） |
 | `APP_PASSWORD` | 可选 | 无 | 强制设定的访问密码（可在 Docker 部署或未设置密码时作为初始管理员密码） |
+| `MCP_API_KEY` | 可选 | 无 | MCP 只读监控接口（`/api/mcp`）专用鉴权密钥（未设置时仍可使用登录 Session Token） |
 | `OPENAI_API_KEY` | 可选 | 无 | 大模型 API Key（用于 AI 智能解析持仓截图） |
 | `OPENAI_BASE_URL` | 可选 | `https://api.deepseek.com/v1` | 兼容服务商 Base URL（支持 DeepSeek / 硅基流动 / OpenAI 等） |
 | `OPENAI_MODEL` | 可选 | `deepseek-chat` | 调用的 LLM 模型标识名称 |
 | `NEXT_PUBLIC_GITHUB_LATEST_RELEASE_URL` | 可选 | 官方 Release URL | 用于面板内自动检查 GitHub 最新版本的接口 |
+
+---
+
+## 🤖 MCP 监控接入（Muse / AI 客户端）
+
+养基场内置 **MCP Streamable HTTP** 只读监控服务，端点为 **`/api/mcp`**（零额外依赖，Docker 部署开箱即用）。
+
+### 1. 配置鉴权密钥
+
+在 `.env.local` 或 `docker-compose.yml` 中配置 `MCP_API_KEY`（建议为随机强密钥）：
+
+```env
+MCP_API_KEY=your_mcp_api_key_here
+```
+
+客户端通过 `Authorization: Bearer <MCP_API_KEY>` 或 `X-API-Key: <MCP_API_KEY>` 请求 `/api/mcp`（未配置时也可回退使用登录后的 Session Token）。
+
+### 2. 在 Muse 中接入（Streamable HTTP）
+
+```json
+{
+  "mcpServers": {
+    "fund-farm": {
+      "type": "streamable-http",
+      "url": "https://your-fund-farm-domain/api/mcp",
+      "headers": {
+        "Authorization": "Bearer your_mcp_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### 3. 本地 stdio 桥接模式（可选）
+
+若客户端仅支持 stdio，可使用内置零依赖桥接脚本 [`scripts/mcp-stdio.mjs`](./scripts/mcp-stdio.mjs)：
+
+```json
+{
+  "mcpServers": {
+    "fund-farm": {
+      "command": "node",
+      "args": ["/path/to/fund-farm/scripts/mcp-stdio.mjs"],
+      "env": {
+        "FUND_FARM_URL": "http://127.0.0.1:3000",
+        "FUND_FARM_MCP_TOKEN": "your_mcp_api_key_here"
+      }
+    }
+  }
+}
+```
+
+### 已提供的只读工具
+
+| 工具名 | 说明 |
+| :--- | :--- |
+| `get_daily_brief` | 一键养基日报：市场时段、核心大盘指数、总盈亏、净值更新进度、异动提醒与持仓快照 |
+| `get_portfolio_summary` | 获取总持仓市值、总成本、累计收益、今日盈亏（拆分已确认净值与估值）、集中度与 Top5 持仓 |
+| `list_funds` | 查询基金列表、实时估值/正式净值状态、估值误差、连涨跌天数、距1年高点回撤与持仓明细 |
+| `get_fund_detail` | 查询单只基金详情、阶段涨跌（近1周/1月/3月/6月/1年）、历史净值、定投及交易流水 |
+| `get_market_indices` | 实时获取 A 股、港股、美股及亚太/欧洲主要大盘指数行情 |
+| `get_earnings_history` | 查询每日收益历史与区间统计（总收益、胜率、最佳/最差单日） |
+| `get_groups_and_dca` | 查询分组概况、自选列表、待处理交易与定投计划 |
+| `search_funds` | 按代码、名称或拼音搜索公募基金 |
+| `get_transactions` | 查询买卖交易流水（支持按基金、分组、方向筛选） |
 
 ---
 
