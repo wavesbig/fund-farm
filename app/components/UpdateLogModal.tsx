@@ -2,10 +2,12 @@
 
 import * as React from 'react';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Sparkles, ExternalLink, RefreshCw, Search, X, ChevronDown, ChevronUp, Github, SearchX } from 'lucide-react';
+import Image from 'next/image';
+import { Sparkles, ExternalLink, RefreshCw, Search, X, ChevronDown, ChevronUp, SearchX } from 'lucide-react';
 import { isEmpty, isArray } from 'lodash';
 import { toast } from 'sonner';
 
+import githubImg from '../assets/github.svg';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -430,7 +432,13 @@ export default function UpdateLogModal({ open, onOpenChange }: UpdateLogModalPro
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors group min-w-0"
           >
-            <Github className="size-3.5 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
+            <Image
+              src={githubImg}
+              alt=""
+              width={14}
+              height={14}
+              className="size-3.5 shrink-0 brightness-0 dark:invert opacity-60 group-hover:opacity-100 transition-opacity"
+            />
             <span className="truncate">喜欢养基场？去 GitHub 点个 Star ⭐</span>
           </a>
 

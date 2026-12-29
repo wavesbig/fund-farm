@@ -2,8 +2,10 @@
 
 import * as React from 'react';
 import { useCallback } from 'react';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { Star, Github, X, Sparkles } from 'lucide-react';
+import { Star, X, Sparkles } from 'lucide-react';
+import githubImg from '../assets/github.svg';
 import { Button } from '@/components/ui/button';
 import { storageStore } from '@/app/stores/storageStore';
 
@@ -85,7 +87,7 @@ export default function StarGuideModal({ open, onOpenChange }: StarGuideModalPro
           onClick={handleGoToStar}
           className="h-7 px-3 text-[11px] font-medium rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs bg-amber-500 hover:bg-amber-600 text-white border-0 transition-colors"
         >
-          <Github className="size-3" />
+          <Image src={githubImg} alt="" width={12} height={12} className="size-3 brightness-0 invert" />
           <span>点亮 Star ⭐</span>
         </Button>
       </div>
