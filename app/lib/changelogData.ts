@@ -88,6 +88,30 @@ export const CHANGE_TYPE_CONFIG: Record<
 
 export const BUILTIN_RELEASES: ReleaseLog[] = [
   {
+    id: 'v1.0.15',
+    tagName: 'v1.0.15',
+    version: '1.0.15',
+    title: 'v1.0.15 版本更新',
+    publishedAt: '2026-12-29',
+    htmlUrl: 'https://github.com/wavesbig/fund-farm/releases/tag/v1.0.15',
+    items: [
+      {
+        id: 'v1.0.15-0',
+        type: 'chore',
+        scope: 'deps',
+        description: '升级依赖并替换 lucide Github 图标为本地 SVG',
+        raw: 'chore(deps): 升级依赖并替换 lucide Github 图标为本地 SVG'
+      },
+      {
+        id: 'v1.0.15-1',
+        type: 'feat',
+        scope: 'mcp',
+        description: '新增只读监控 MCP 服务支持 Muse 接入',
+        raw: 'feat(mcp): 新增只读监控 MCP 服务支持 Muse 接入'
+      }
+    ]
+  },
+  {
     id: 'v1.0.14',
     tagName: 'v1.0.14',
     version: '1.0.14',
