@@ -88,6 +88,30 @@ export const CHANGE_TYPE_CONFIG: Record<
 
 export const BUILTIN_RELEASES: ReleaseLog[] = [
   {
+    id: 'v1.0.16',
+    tagName: 'v1.0.16',
+    version: '1.0.16',
+    title: 'v1.0.16 版本更新',
+    publishedAt: '2026-12-30',
+    htmlUrl: 'https://github.com/wavesbig/fund-farm/releases/tag/v1.0.16',
+    items: [
+      {
+        id: 'v1.0.16-0',
+        type: 'feat',
+        scope: 'mcp',
+        description: '支持系统内密钥管理、权限分组控制与接入指南',
+        raw: 'feat(mcp): 支持系统内密钥管理、权限分组控制与接入指南'
+      },
+      {
+        id: 'v1.0.16-1',
+        type: 'fix',
+        scope: 'sync',
+        description: '修复登录后与 StrictMode 下 SQLite 数据未自动加载',
+        raw: 'fix(sync): 修复登录后与 StrictMode 下 SQLite 数据未自动加载'
+      }
+    ]
+  },
+  {
     id: 'v1.0.15',
     tagName: 'v1.0.15',
     version: '1.0.15',
