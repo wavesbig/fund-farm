@@ -19,6 +19,8 @@ import {
   type FundTrendMetrics,
   type LiveFundValuation
 } from './marketData';
+import { createFullMcpAuthContext, type McpAuthContext } from './auth';
+import { MCP_SCOPE_LABELS, type McpScope } from './keys';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -1099,9 +1101,10 @@ function buildAlerts(rows: ReturnType<typeof buildFundRows>) {
   return alerts;
 }
 
-async function fetchScopeRows(rawScope: unknown, includeLive: boolean) {
+async function fetchScopeRows(rawScope: unknown, includeLive: boolean, auth: McpAuthContext) {
   const { data, updatedAt } = getAllData();
-  const scope = resolveScope(data, rawScope);
+  const scope = resolveScope(data, resolveDefaultScopeArg(rawScope, auth));
+  assertGroupAccess(auth, scope.id, scope.name);
   const funds = getArray(data.funds) as StoredFund[];
   const targetCodes = funds
     .filter((f) => f && isString(f.code) && (!scope.filterCodes || scope.filterCodes.has(f.code)))
@@ -1115,10 +1118,102 @@ async function fetchScopeRows(rawScope: unknown, includeLive: boolean) {
   return { data, updatedAt, scope, liveMap, rows };
 }
 
-async function handleGetDailyBrief(args: Record<string, unknown>) {
+const TOOL_REQUIRED_SCOPES: Record<string, McpScope[]> = {
+  get_daily_brief: ['portfolio:read'],
+  get_portfolio_summary: ['portfolio:read'],
+  list_funds: ['portfolio:read'],
+  get_fund_detail: ['portfolio:read', 'market:read'], // 满足其一即可；仅 market:read 时自动脱敏个人持仓与流水
+  get_market_indices: ['market:read'],
+  get_earnings_history: ['earnings:read'],
+  get_groups_and_dca: ['portfolio:read'],
+  search_funds: ['market:read'],
+  get_transactions: ['earnings:read']
+};
+
+const RESOURCE_REQUIRED_SCOPES: Record<string, McpScope[]> = {
+  'fundfarm://portfolio/summary': ['portfolio:read'],
+  'fundfarm://funds/list': ['portfolio:read'],
+  'fundfarm://daily/brief': ['portfolio:read']
+};
+
+const PROMPT_REQUIRED_SCOPES: Record<string, McpScope[]> = {
+  daily_fund_report: ['portfolio:read'],
+  fund_position_review: ['portfolio:read', 'earnings:read']
+};
+
+function hasAnyScope(auth: McpAuthContext, required: McpScope[]): boolean {
+  return required.some((s) => auth.scopes.has(s));
+}
+
+function hasAllScopes(auth: McpAuthContext, required: McpScope[]): boolean {
+  return required.every((s) => auth.scopes.has(s));
+}
+
+function assertToolPermission(name: string, auth: McpAuthContext): void {
+  const req = TOOL_REQUIRED_SCOPES[name];
+  if (!req) return;
+  if (name === 'get_fund_detail') {
+    if (!hasAnyScope(auth, req)) {
+      throw new Error(
+        `权限不足：调用 ${name} 需要 ${req.map((s) => `${s}（${MCP_SCOPE_LABELS[s]}）`).join(' 或 ')} 权限`
+      );
+    }
+    return;
+  }
+  if (!hasAllScopes(auth, req)) {
+    const missing = req.filter((s) => !auth.scopes.has(s));
+    throw new Error(
+      `权限不足：调用 ${name} 缺少 ${missing.map((s) => `${s}（${MCP_SCOPE_LABELS[s]}）`).join('、')} 权限`
+    );
+  }
+}
+
+function assertGroupAccess(auth: McpAuthContext, scopeId: string, scopeName?: string): void {
+  if (!auth.allowedGroups) return;
+  if (auth.allowedGroups.includes(scopeId) || (scopeName && auth.allowedGroups.includes(scopeName))) {
+    return;
+  }
+  throw new Error(`权限不足：当前 API Key 无权访问分组「${scopeName || scopeId}」`);
+}
+
+export function getAuthorizedTools(auth: McpAuthContext): McpToolDefinition[] {
+  return MCP_TOOLS.filter((tool) => {
+    const req = TOOL_REQUIRED_SCOPES[tool.name];
+    if (!req) return true;
+    return tool.name === 'get_fund_detail' ? hasAnyScope(auth, req) : hasAllScopes(auth, req);
+  });
+}
+
+export function getAuthorizedResources(auth: McpAuthContext): McpResourceDefinition[] {
+  return MCP_RESOURCES.filter((res) => {
+    const req = RESOURCE_REQUIRED_SCOPES[res.uri];
+    if (!req) return true;
+    return hasAllScopes(auth, req);
+  });
+}
+
+export function getAuthorizedPrompts(auth: McpAuthContext): McpPromptDefinition[] {
+  return MCP_PROMPTS.filter((prompt) => {
+    const req = PROMPT_REQUIRED_SCOPES[prompt.name];
+    if (!req) return true;
+    return hasAllScopes(auth, req);
+  });
+}
+
+function resolveDefaultScopeArg(rawScope: unknown, auth: McpAuthContext): unknown {
+  if (isString(rawScope) && rawScope.trim()) return rawScope.trim();
+  if (auth.allowedGroups && auth.allowedGroups.length > 0 && !auth.allowedGroups.includes('all')) {
+    return auth.allowedGroups[0];
+  }
+  return rawScope;
+}
+
+async function handleGetDailyBrief(args: Record<string, unknown>, auth: McpAuthContext) {
+  const scopeArg = resolveDefaultScopeArg(args.scope, auth);
+  const canReadMarket = auth.scopes.has('market:read');
   const [{ data, updatedAt, scope, liveMap, rows }, indices] = await Promise.all([
-    fetchScopeRows(args.scope, true),
-    fetchServerMarketIndices(CORE_MONITOR_INDEX_CODES)
+    fetchScopeRows(scopeArg, true, auth),
+    canReadMarket ? fetchServerMarketIndices(CORE_MONITOR_INDEX_CODES) : Promise.resolve([])
   ]);
 
   const overview = buildSummaryFromRows(rows, data, scope, updatedAt, true, Object.keys(liveMap).length);
@@ -1149,15 +1244,15 @@ async function handleGetDailyBrief(args: Record<string, unknown>) {
   };
 }
 
-async function handleGetPortfolioSummary(args: Record<string, unknown>) {
+async function handleGetPortfolioSummary(args: Record<string, unknown>, auth: McpAuthContext) {
   const includeLive = isBoolean(args.includeLiveValuation) ? args.includeLiveValuation : true;
-  const { data, updatedAt, scope, liveMap, rows } = await fetchScopeRows(args.scope, includeLive);
+  const { data, updatedAt, scope, liveMap, rows } = await fetchScopeRows(args.scope, includeLive, auth);
   return buildSummaryFromRows(rows, data, scope, updatedAt, includeLive, Object.keys(liveMap).length);
 }
 
-async function handleListFunds(args: Record<string, unknown>) {
+async function handleListFunds(args: Record<string, unknown>, auth: McpAuthContext) {
   const includeLive = isBoolean(args.includeLiveValuation) ? args.includeLiveValuation : true;
-  const { updatedAt, scope, rows: rawRows } = await fetchScopeRows(args.scope, includeLive);
+  const { updatedAt, scope, rows: rawRows } = await fetchScopeRows(args.scope, includeLive, auth);
   const keyword = isString(args.keyword) ? args.keyword.trim().toLowerCase() : '';
   const onlyHoldings = Boolean(args.onlyHoldings);
   const sortBy = isString(args.sortBy) ? args.sortBy : 'default';
@@ -1228,14 +1323,20 @@ async function handleListFunds(args: Record<string, unknown>) {
   };
 }
 
-async function handleGetFundDetail(args: Record<string, unknown>) {
+async function handleGetFundDetail(args: Record<string, unknown>, auth: McpAuthContext) {
   const code = isString(args.code) ? args.code.trim() : '';
   if (!/^\d{6}$/.test(code)) {
     throw new Error('请提供有效的 6 位基金代码，例如 110022');
   }
 
+  const canReadPortfolio = auth.scopes.has('portfolio:read');
+  const canReadEarnings = auth.scopes.has('earnings:read');
+
   const { data } = getAllData();
-  const scope = resolveScope(data, args.scope);
+  const scope = resolveScope(data, resolveDefaultScopeArg(args.scope, auth));
+  if (canReadPortfolio) {
+    assertGroupAccess(auth, scope.id, scope.name);
+  }
   const includeHistory = isBoolean(args.includeHistory) ? args.includeHistory : true;
   const historyDays = isNumber(args.historyDays) ? args.historyDays : 30;
 
@@ -1245,47 +1346,57 @@ async function handleGetFundDetail(args: Record<string, unknown>) {
   ]);
 
   const storedFunds = getArray(data.funds) as StoredFund[];
-  const stored = storedFunds.find((f) => f?.code === code);
+  const stored = canReadPortfolio ? storedFunds.find((f) => f?.code === code) : undefined;
   const baseFund: StoredFund = stored || { code, name: liveMap[code]?.name || trendMetrics?.name || code };
   const merged = mergeFundWithMarketData(baseFund, liveMap[code], trendMetrics || undefined);
 
-  const parsedHolding = parseHolding(scope.holdingsMap[code]);
+  const parsedHolding = canReadPortfolio ? parseHolding(scope.holdingsMap[code]) : null;
   const holding = parsedHolding ? computeHoldingMetrics(merged, parsedHolding) : null;
 
-  const favorites = new Set(getArray(data.favorites).map((c) => String(c).trim()));
-  const groups = (getArray(data.groups) as StoredGroup[])
-    .filter((g) => g && !g.isPreset && getArray(g.codes).includes(code))
-    .map((g) => ({ id: g.id, name: g.name }));
-  const tags = (getArray(data.tags) as StoredTag[])
-    .filter((t) => t && isString(t.name) && getArray(t.fundCodes).includes(code))
-    .map((t) => t.name);
+  const favorites = canReadPortfolio
+    ? new Set(getArray(data.favorites).map((c) => String(c).trim()))
+    : new Set<string>();
+  const groups = canReadPortfolio
+    ? (getArray(data.groups) as StoredGroup[])
+        .filter((g) => g && !g.isPreset && getArray(g.codes).includes(code))
+        .map((g) => ({ id: g.id, name: g.name }))
+    : [];
+  const tags = canReadPortfolio
+    ? (getArray(data.tags) as StoredTag[])
+        .filter((t) => t && isString(t.name) && getArray(t.fundCodes).includes(code))
+        .map((t) => t.name)
+    : [];
 
-  const scopedDaily = getScopedDailyEarningsMap(data, scope.earningsScope);
-  const dailyList = getArray(scopedDaily[code])
-    .map(normalizeDailyEarning)
-    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-    .slice(-30);
+  const scopedDaily = canReadEarnings ? getScopedDailyEarningsMap(data, scope.earningsScope) : {};
+  const dailyList = canReadEarnings
+    ? getArray(scopedDaily[code])
+        .map(normalizeDailyEarning)
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+        .slice(-30)
+    : [];
 
-  const dcaRaw = getRecord(data.dcaPlans);
+  const dcaRaw = canReadPortfolio ? getRecord(data.dcaPlans) : {};
   const dcaScopeKey = scope.id === 'all' || scope.id === 'fav' ? DCA_SCOPE_GLOBAL : scope.id;
   const scopedDcaMap = isPlainObject(dcaRaw[dcaScopeKey])
     ? getRecord(dcaRaw[dcaScopeKey])
     : dcaScopeKey === DCA_SCOPE_GLOBAL
       ? dcaRaw
       : {};
-  const dcaPlan = isPlainObject(scopedDcaMap[code]) ? scopedDcaMap[code] : null;
+  const dcaPlan = canReadPortfolio && isPlainObject(scopedDcaMap[code]) ? scopedDcaMap[code] : null;
 
-  const txAll = getRecord(data.transactions);
-  const txList = getArray(txAll[code])
-    .filter((tx: any) => (scope.id === 'all' || scope.id === 'fav' ? !tx?.groupId : tx?.groupId === scope.id))
-    .sort((a: any, b: any) => (b?.timestamp || 0) - (a?.timestamp || 0))
-    .slice(0, 20);
+  const txAll = canReadEarnings ? getRecord(data.transactions) : {};
+  const txList = canReadEarnings
+    ? getArray(txAll[code])
+        .filter((tx: any) => (scope.id === 'all' || scope.id === 'fav' ? !tx?.groupId : tx?.groupId === scope.id))
+        .sort((a: any, b: any) => (b?.timestamp || 0) - (a?.timestamp || 0))
+        .slice(0, 20)
+    : [];
 
   return {
     scope: { id: scope.id, name: scope.name },
     marketSession: getMarketSessionInfo(),
-    inWatchlist: Boolean(stored),
-    isFavorite: favorites.has(code),
+    inWatchlist: canReadPortfolio ? Boolean(stored) : null,
+    isFavorite: canReadPortfolio ? favorites.has(code) : null,
     fund: merged,
     groups,
     tags,
@@ -1324,9 +1435,10 @@ async function handleGetMarketIndices(args: Record<string, unknown>) {
   };
 }
 
-async function handleGetEarningsHistory(args: Record<string, unknown>) {
+async function handleGetEarningsHistory(args: Record<string, unknown>, auth: McpAuthContext) {
   const { data } = getAllData();
-  const scope = resolveScope(data, args.scope);
+  const scope = resolveScope(data, resolveDefaultScopeArg(args.scope, auth));
+  assertGroupAccess(auth, scope.id, scope.name);
   const code = isString(args.code) && args.code.trim() ? args.code.trim() : null;
   const startDateArg = isString(args.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(args.startDate) ? args.startDate : null;
   const endDateArg = isString(args.endDate) && /^\d{4}-\d{2}-\d{2}$/.test(args.endDate) ? args.endDate : null;
@@ -1399,12 +1511,17 @@ async function handleGetEarningsHistory(args: Record<string, unknown>) {
   };
 }
 
-async function handleGetGroupsAndDca() {
+async function handleGetGroupsAndDca(auth: McpAuthContext) {
   const { data, updatedAt } = getAllData();
   const groups = getArray(data.groups) as StoredGroup[];
-  const favorites = getArray(data.favorites)
-    .map((c) => String(c).trim())
-    .filter(Boolean);
+  const allowedSet = auth.allowedGroups ? new Set(auth.allowedGroups) : null;
+  const allowAllGlobal = !allowedSet || allowedSet.has('all');
+  const favorites =
+    allowAllGlobal || allowedSet?.has('fav')
+      ? getArray(data.favorites)
+          .map((c) => String(c).trim())
+          .filter(Boolean)
+      : [];
   const funds = getArray(data.funds) as StoredFund[];
   const fundsMap = new Map(funds.map((f) => [f.code, f]));
   const groupHoldings = getRecord(data.groupHoldings);
@@ -1424,28 +1541,43 @@ async function handleGetGroupsAndDca() {
     return { holdingCount, estimatedAmount: roundMoney(totalAmount) };
   };
 
-  const formattedGroups = groups.map((g) => {
-    const isFav = g.id === 'fav' || g.isPreset;
-    const codes = isFav
-      ? favorites
-      : getArray(g.codes)
-          .map((c) => String(c).trim())
-          .filter(Boolean);
-    const holdingsMap = isFav ? globalHoldings : getRecord(groupHoldings[g.id]);
-    const stats = summarizeGroupHoldings(holdingsMap, codes);
-    return {
-      id: g.id,
-      name: g.name,
-      isPreset: Boolean(g.isPreset),
-      fundCount: codes.length,
-      holdingCount: stats.holdingCount,
-      estimatedAmount: stats.estimatedAmount,
-      codes
-    };
-  });
+  const formattedGroups = groups
+    .filter(
+      (g) => !allowedSet || allowedSet.has(g.id) || allowedSet.has(g.name) || (g.isPreset && allowedSet.has('fav'))
+    )
+    .map((g) => {
+      const isFav = g.id === 'fav' || g.isPreset;
+      const codes = isFav
+        ? favorites
+        : getArray(g.codes)
+            .map((c) => String(c).trim())
+            .filter(Boolean);
+      const holdingsMap = isFav ? globalHoldings : getRecord(groupHoldings[g.id]);
+      const stats = summarizeGroupHoldings(holdingsMap, codes);
+      return {
+        id: g.id,
+        name: g.name,
+        isPreset: Boolean(g.isPreset),
+        fundCount: codes.length,
+        holdingCount: stats.holdingCount,
+        estimatedAmount: stats.estimatedAmount,
+        codes
+      };
+    });
 
-  const pendingTrades = getArray(data.pendingTrades);
-  const dcaPlans = getRecord(data.dcaPlans);
+  const pendingTrades = getArray(data.pendingTrades).filter((t: any) => {
+    if (!allowedSet) return true;
+    const txScope = t?.groupId || 'all';
+    return allowedSet.has(txScope);
+  });
+  const rawDcaPlans = getRecord(data.dcaPlans);
+  const dcaPlans: Record<string, any> = {};
+  for (const [k, v] of Object.entries(rawDcaPlans)) {
+    const scopeKey = k === DCA_SCOPE_GLOBAL ? 'all' : k;
+    if (!allowedSet || allowedSet.has(scopeKey)) {
+      dcaPlans[k] = v;
+    }
+  }
 
   return {
     syncedAt: updatedAt,
@@ -1470,7 +1602,7 @@ async function handleSearchFunds(args: Record<string, unknown>) {
   };
 }
 
-async function handleGetTransactions(args: Record<string, unknown>) {
+async function handleGetTransactions(args: Record<string, unknown>, auth: McpAuthContext) {
   const { data } = getAllData();
   const codeFilter = isString(args.code) && args.code.trim() ? args.code.trim() : null;
   const typeFilter = args.type === 'buy' || args.type === 'sell' ? args.type : null;
@@ -1479,9 +1611,11 @@ async function handleGetTransactions(args: Record<string, unknown>) {
   let scopeId: string | null = null;
   if (isString(args.scope) && args.scope.trim()) {
     const resolved = resolveScope(data, args.scope);
+    assertGroupAccess(auth, resolved.id, resolved.name);
     scopeId = resolved.id === 'fav' ? 'all' : resolved.id;
   }
 
+  const allowedSet = auth.allowedGroups ? new Set(auth.allowedGroups) : null;
   const fundsMap = new Map((getArray(data.funds) as StoredFund[]).map((f) => [f.code, f.name || f.code]));
   const txRecord = getRecord(data.transactions);
   const flattened: any[] = [];
@@ -1494,6 +1628,7 @@ async function handleGetTransactions(args: Record<string, unknown>) {
       if (typeFilter && rec.type !== typeFilter) continue;
       const txScope = rec.groupId || 'all';
       if (scopeId && txScope !== scopeId) continue;
+      if (allowedSet && !allowedSet.has(txScope)) continue;
 
       flattened.push({
         ...rec,
@@ -1528,28 +1663,33 @@ function toToolResult(payload: Record<string, unknown>): McpToolResult {
   };
 }
 
-export async function callMcpTool(name: string, rawArgs: unknown): Promise<McpToolResult> {
+export async function callMcpTool(
+  name: string,
+  rawArgs: unknown,
+  auth: McpAuthContext = createFullMcpAuthContext()
+): Promise<McpToolResult> {
   const args = isPlainObject(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
   try {
+    assertToolPermission(name, auth);
     switch (name) {
       case 'get_daily_brief':
-        return toToolResult(await handleGetDailyBrief(args));
+        return toToolResult(await handleGetDailyBrief(args, auth));
       case 'get_portfolio_summary':
-        return toToolResult(await handleGetPortfolioSummary(args));
+        return toToolResult(await handleGetPortfolioSummary(args, auth));
       case 'list_funds':
-        return toToolResult(await handleListFunds(args));
+        return toToolResult(await handleListFunds(args, auth));
       case 'get_fund_detail':
-        return toToolResult(await handleGetFundDetail(args));
+        return toToolResult(await handleGetFundDetail(args, auth));
       case 'get_market_indices':
         return toToolResult(await handleGetMarketIndices(args));
       case 'get_earnings_history':
-        return toToolResult(await handleGetEarningsHistory(args));
+        return toToolResult(await handleGetEarningsHistory(args, auth));
       case 'get_groups_and_dca':
-        return toToolResult(await handleGetGroupsAndDca());
+        return toToolResult(await handleGetGroupsAndDca(auth));
       case 'search_funds':
         return toToolResult(await handleSearchFunds(args));
       case 'get_transactions':
-        return toToolResult(await handleGetTransactions(args));
+        return toToolResult(await handleGetTransactions(args, auth));
       default:
         return {
           isError: true,
@@ -1564,10 +1704,19 @@ export async function callMcpTool(name: string, rawArgs: unknown): Promise<McpTo
   }
 }
 
-export async function readMcpResource(uri: string): Promise<{ uri: string; mimeType: string; text: string }> {
+export async function readMcpResource(
+  uri: string,
+  auth: McpAuthContext = createFullMcpAuthContext()
+): Promise<{ uri: string; mimeType: string; text: string }> {
+  const req = RESOURCE_REQUIRED_SCOPES[uri];
+  if (req && !hasAllScopes(auth, req)) {
+    const missing = req.filter((s) => !auth.scopes.has(s));
+    throw new Error(`权限不足：读取资源 ${uri} 缺少 ${missing.map((s) => MCP_SCOPE_LABELS[s]).join('、')} 权限`);
+  }
+
   switch (uri) {
     case 'fundfarm://portfolio/summary': {
-      const payload = await handleGetPortfolioSummary({});
+      const payload = await handleGetPortfolioSummary({}, auth);
       return {
         uri,
         mimeType: 'application/json',
@@ -1575,7 +1724,7 @@ export async function readMcpResource(uri: string): Promise<{ uri: string; mimeT
       };
     }
     case 'fundfarm://funds/list': {
-      const payload = await handleListFunds({});
+      const payload = await handleListFunds({}, auth);
       return {
         uri,
         mimeType: 'application/json',
@@ -1583,7 +1732,7 @@ export async function readMcpResource(uri: string): Promise<{ uri: string; mimeT
       };
     }
     case 'fundfarm://daily/brief': {
-      const payload = await handleGetDailyBrief({});
+      const payload = await handleGetDailyBrief({}, auth);
       return {
         uri,
         mimeType: 'application/json',
@@ -1595,7 +1744,11 @@ export async function readMcpResource(uri: string): Promise<{ uri: string; mimeT
   }
 }
 
-export function getMcpPrompt(name: string, rawArgs: unknown) {
+export function getMcpPrompt(name: string, rawArgs: unknown, auth: McpAuthContext = createFullMcpAuthContext()) {
+  const req = PROMPT_REQUIRED_SCOPES[name];
+  if (req && !hasAllScopes(auth, req)) {
+    return null;
+  }
   const args = isPlainObject(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
   switch (name) {
     case 'daily_fund_report': {

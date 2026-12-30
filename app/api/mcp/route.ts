@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { verifyMcpAuth } from '@/app/lib/mcp/auth';
+import { authenticateMcpRequest } from '@/app/lib/mcp/auth';
 import { SUPPORTED_PROTOCOL_VERSIONS, handleMcpPayload } from '@/app/lib/mcp/protocol';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ function unauthorizedResponse() {
       id: null,
       error: {
         code: -32001,
-        message: 'Unauthorized: please provide a valid MCP_API_KEY (Bearer or X-API-Key) or session token'
+        message: 'Unauthorized: please provide a valid MCP API Key (Bearer or X-API-Key) or session token'
       }
     },
     {
@@ -68,7 +68,8 @@ export async function OPTIONS() {
  * 无状态服务不主动推送 SSE 流，对 text/event-stream 请求返回 405；普通 GET 返回元信息
  */
 export async function GET(request: NextRequest) {
-  if (!verifyMcpAuth(request)) {
+  const auth = authenticateMcpRequest(request);
+  if (!auth) {
     return unauthorizedResponse();
   }
 
@@ -92,6 +93,9 @@ export async function GET(request: NextRequest) {
       name: 'fund-farm',
       transport: 'streamable-http',
       endpoint: '/api/mcp',
+      authSource: auth.source,
+      scopes: Array.from(auth.scopes),
+      allowedGroups: auth.allowedGroups,
       supportedProtocolVersions: Array.from(SUPPORTED_PROTOCOL_VERSIONS)
     },
     { headers: CORS_HEADERS }
@@ -102,7 +106,8 @@ export async function GET(request: NextRequest) {
  * POST: MCP Streamable HTTP 主入口（JSON-RPC 2.0）
  */
 export async function POST(request: NextRequest) {
-  if (!verifyMcpAuth(request)) {
+  const auth = authenticateMcpRequest(request);
+  if (!auth) {
     return unauthorizedResponse();
   }
 
@@ -123,7 +128,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const response = await handleMcpPayload(payload);
+  const response = await handleMcpPayload(payload, auth);
   if (response === null) {
     return new NextResponse(null, {
       status: 202,
@@ -144,7 +149,7 @@ export async function POST(request: NextRequest) {
  * DELETE: MCP 会话关闭（无状态模式直接返回 204）
  */
 export async function DELETE(request: NextRequest) {
-  if (!verifyMcpAuth(request)) {
+  if (!authenticateMcpRequest(request)) {
     return unauthorizedResponse();
   }
 

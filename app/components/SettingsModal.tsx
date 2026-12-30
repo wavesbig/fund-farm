@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Sliders,
   Sparkles,
+  Plug,
   Database,
   Clock,
   Maximize2,
@@ -49,6 +50,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip
 import { Segmented } from '@/components/ui/segmented';
 import ConfirmModal from './ConfirmModal';
 import AiConfigSection from './AiConfigSection';
+import McpConfigSection from './McpConfigSection';
 import { cn } from '@/lib/utils';
 import { useSettingsStore, type FontSizeLevel } from '@/app/stores/settingsStore';
 import packageJson from '@/package.json';
@@ -138,7 +140,7 @@ function SettingSwitchCard({
 }
 
 interface NavItem {
-  id: 'general' | 'ai' | 'data';
+  id: 'general' | 'ai' | 'mcp' | 'data';
   title: string;
   badge?: string;
   icon: React.ElementType;
@@ -154,6 +156,11 @@ const NAV_ITEMS: NavItem[] = [
     id: 'ai',
     title: 'AI 助手',
     icon: Sparkles
+  },
+  {
+    id: 'mcp',
+    title: 'MCP 接入',
+    icon: Plug
   },
   {
     id: 'data',
@@ -585,6 +592,7 @@ export default function SettingsModal({
     <div className="space-y-4 w-full min-w-0">
       {activeTab === 'general' && renderGeneralSection()}
       {activeTab === 'ai' && renderAiSection()}
+      {activeTab === 'mcp' && <McpConfigSection />}
       {activeTab === 'data' && renderDataSection()}
     </div>
   );

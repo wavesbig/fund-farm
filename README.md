@@ -128,10 +128,13 @@ docker compose up -d --build
 ## 🤖 MCP 监控接入（Muse / AI 客户端）
 
 养基场内置 **MCP Streamable HTTP** 只读监控服务，端点为 **`/api/mcp`**（零额外依赖，Docker 部署开箱即用）。
+完整配置（含 **macOS / Windows** 客户端路径、系统内 API Key 生成、最小权限控制与排查步骤）见 **[`doc/MCP接入指南.md`](./doc/MCP接入指南.md)**。
 
 ### 1. 配置鉴权密钥
 
-在 `.env.local` 或 `docker-compose.yml` 中配置 `MCP_API_KEY`（建议为随机强密钥）：
+推荐直接在网页端 **「偏好与设置 → MCP 接入」** 中生成可随时吊销、支持权限与分组控制的 API Key（仅保存 SHA-256 摘要，明文仅展示一次）。
+
+也可在 `.env.local` 或 `docker-compose.yml` 中配置环境变量 `MCP_API_KEY`（拥有全部只读权限）：
 
 ```env
 MCP_API_KEY=your_mcp_api_key_here
