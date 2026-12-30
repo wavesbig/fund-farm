@@ -14,6 +14,7 @@ import {
   SORT_DISPLAY_MODES
 } from '../stores';
 import { fetchSqliteData, saveSqliteData } from '../lib/sqliteClient';
+import { useAuthStore } from '../stores/authStore';
 import { DAILY_EARNINGS_SCOPE_ALL, DCA_SCOPE_GLOBAL, DEFAULT_FUND_TAG_THEME } from '@/app/constants';
 import { normalizeCode, cleanCodeArray, normalizeNumber, dedupeByCode } from '../lib/normalize';
 import {
@@ -1245,18 +1246,25 @@ export function useSyncManager({
     [setTempSeconds, setFundTagRecords, syncUserConfig, refreshAllRef]
   );
 
-  // 页面启动时，自动从服务端 SQLite 加载全部数据（严格仅在挂载时运行一次，避免依赖重构触发重复覆盖）
-  const hasInitSqliteRef = useRef(false);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  // 登录后自动从服务端 SQLite 加载全部数据（兼容 React StrictMode 双挂载与未登录态切换）
+  const hasLoadedSqliteRef = useRef(false);
   useEffect(() => {
-    if (hasInitSqliteRef.current) return;
-    hasInitSqliteRef.current = true;
+    if (!isAuthenticated) {
+      hasLoadedSqliteRef.current = false;
+      return;
+    }
+    if (hasLoadedSqliteRef.current) return;
 
     let isMounted = true;
     const initFromSqlite = async () => {
       try {
         const res = await fetchSqliteData();
         if (!isMounted) return;
-        if (res?.data && isPlainObject(res.data) && Object.keys(res.data).length > 0) {
+        if (!res) return;
+        hasLoadedSqliteRef.current = true;
+        if (res.data && isPlainObject(res.data) && Object.keys(res.data).length > 0) {
           // SQLite 已有数据，应用到 Store
           await applyCloudConfig(res.data, res.updatedAt || nowInTz().toISOString(), { silent: true });
           setLastSyncTime(res.updatedAt || nowInTz().toISOString());
@@ -1280,7 +1288,7 @@ export function useSyncManager({
     return () => {
       isMounted = false;
     };
-  }, [applyCloudConfig]);
+  }, [isAuthenticated, applyCloudConfig]);
 
   return {
     isSyncing,
