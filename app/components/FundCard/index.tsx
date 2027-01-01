@@ -927,7 +927,7 @@ const FundCard = memo(function Index({
             <button
               type="button"
               onClick={handleBuy}
-              className="flex-1 h-7 px-2 rounded text-xs font-medium text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20 hover:border-emerald-500/40 border border-emerald-500/25 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
+              className="flex-1 h-7 px-2 rounded text-xs font-medium text-[var(--portfolio-link)] bg-[var(--primary-soft)] hover:bg-primary hover:text-primary-foreground border border-[var(--primary-border)] hover:border-primary transition-colors flex items-center justify-center gap-1 cursor-pointer shrink-0"
               title="买入加仓"
             >
               <ArrowDownLeft className="size-3.5" />
@@ -938,7 +938,7 @@ const FundCard = memo(function Index({
               type="button"
               disabled={!hasShare}
               onClick={handleSell}
-              className="flex-1 h-7 px-2 rounded text-xs font-medium text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 hover:border-rose-500/40 border border-rose-500/25 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex-1 h-7 px-2 rounded text-xs font-medium text-foreground/80 bg-secondary/55 hover:bg-secondary hover:text-foreground border border-border/80 transition-colors flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
               title={hasShare ? '卖出减仓' : '暂无持仓份额'}
             >
               <ArrowUpRight className="size-3.5" />
@@ -948,7 +948,7 @@ const FundCard = memo(function Index({
             <button
               type="button"
               onClick={handleEditHolding}
-              className="h-7 px-2.5 rounded text-xs font-medium text-primary bg-primary/10 hover:bg-primary/20 hover:border-primary/40 border border-primary/25 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
+              className="h-7 px-2.5 rounded text-xs font-medium text-muted-foreground bg-transparent hover:bg-secondary/75 hover:text-foreground border border-border/70 transition-colors flex items-center justify-center gap-1 cursor-pointer shrink-0"
               title="修改或录入持仓"
             >
               <FileEdit className="size-3.5" />
@@ -976,7 +976,7 @@ const FundCard = memo(function Index({
                 onSelect={() => handleMenuAction('edit')}
                 className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
               >
-                <FileEdit className="size-3.5 text-primary" />
+                <FileEdit className="size-3.5 text-muted-foreground" />
                 <span>编辑持仓</span>
               </DropdownMenuItem>
 
@@ -984,7 +984,7 @@ const FundCard = memo(function Index({
                 onSelect={() => handleMenuAction('dca')}
                 className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
               >
-                <CalendarClock className="size-3.5 text-indigo-400" />
+                <CalendarClock className="size-3.5 text-muted-foreground" />
                 <span>定投计划</span>
               </DropdownMenuItem>
 
@@ -992,7 +992,7 @@ const FundCard = memo(function Index({
                 onSelect={() => handleMenuAction('convert')}
                 className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
               >
-                <ArrowLeftRight className="size-3.5 text-sky-400" />
+                <ArrowLeftRight className="size-3.5 text-muted-foreground" />
                 <span>基金转换</span>
               </DropdownMenuItem>
 
@@ -1000,7 +1000,7 @@ const FundCard = memo(function Index({
                 onSelect={() => handleMenuAction('dividend')}
                 className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
               >
-                <Coins className="size-3.5 text-amber-400" />
+                <Coins className="size-3.5 text-muted-foreground" />
                 <span>分红方式</span>
               </DropdownMenuItem>
 

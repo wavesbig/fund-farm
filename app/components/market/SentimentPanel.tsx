@@ -154,7 +154,7 @@ export default function SentimentPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5">
-            <Activity className="size-4 text-primary shrink-0" />
+            <Activity className="size-4 text-muted-foreground shrink-0" />
             <h2 className="text-base font-semibold text-foreground">市场情绪温度计</h2>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs text-xs font-medium bg-secondary text-secondary-foreground tabular-nums">
@@ -169,7 +169,7 @@ export default function SentimentPanel({
           {data.degradedSources.length > 0 && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-xs bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/20 cursor-default">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-xs bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning-border)] cursor-default">
                   <AlertTriangle className="size-3" />
                   部分源降级
                 </span>
@@ -188,9 +188,9 @@ export default function SentimentPanel({
             size="sm"
             onClick={() => onRequestAiBrief(false)}
             disabled={aiLoading}
-            className="h-8 px-2.5 text-xs cursor-pointer gap-1.5"
+            className="h-8 px-3 text-xs font-medium cursor-pointer gap-1.5 bg-[var(--primary-soft)] text-[var(--portfolio-link)] border-[var(--primary-border)] hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors"
           >
-            <Sparkles className={cn('size-3.5 text-primary', aiLoading && 'animate-pulse')} />
+            <Sparkles className={cn('size-3.5', aiLoading && 'animate-pulse')} />
             {aiLoading ? '解读生成中...' : 'AI 盘面简评'}
           </Button>
           <Button
@@ -386,10 +386,10 @@ export default function SentimentPanel({
 
       {/* AI 盘面简评卡片（按需展示） */}
       {(aiBrief || aiError) && (
-        <div className="rounded-lg border border-primary/25 bg-primary/[0.04] p-3.5 space-y-2">
+        <div className="rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <Sparkles className="size-3.5 text-primary" />
+              <Sparkles className="size-3.5 text-[var(--portfolio-link)]" />
               <span>AI 盘面与持仓适配简评</span>
               {aiBrief && (
                 <span className="text-muted-foreground font-normal tabular-nums">

@@ -239,7 +239,7 @@ export default function MarketTab({ isActive }: MarketTabProps) {
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <Layers className="size-4 text-primary shrink-0" />
+              <Layers className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">近期热点板块</h2>
               <span className="hidden sm:inline text-xs text-muted-foreground ml-1">
                 点击卡片穿透关联 ETF / 指数基金
@@ -248,7 +248,7 @@ export default function MarketTab({ isActive }: MarketTabProps) {
 
             <button
               type="button"
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--portfolio-link)] hover:opacity-80 transition-opacity cursor-pointer"
               onClick={() =>
                 useModalStore.setState({
                   allSectorsModalOpen: true,
@@ -271,23 +271,23 @@ export default function MarketTab({ isActive }: MarketTabProps) {
               type="single"
               value={sectorType}
               onValueChange={(v) => v && setSectorType(v as SectorCategory)}
-              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
             >
               <ToggleGroupItem
                 value="industry_l1"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 一级行业
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="industry_l2"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 细分行业
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="concept"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 热门概念
               </ToggleGroupItem>
@@ -298,23 +298,23 @@ export default function MarketTab({ isActive }: MarketTabProps) {
               type="single"
               value={sectorPeriod}
               onValueChange={(v) => v && setSectorPeriod(v as SectorPeriod)}
-              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
             >
               <ToggleGroupItem
                 value="1d"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 今日
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="5d"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 近5日
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="10d"
-                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
               >
                 近10日
               </ToggleGroupItem>
@@ -325,7 +325,7 @@ export default function MarketTab({ isActive }: MarketTabProps) {
               type="single"
               value={sectorSort}
               onValueChange={handleSortToggle}
-              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
             >
               {(
                 [
@@ -337,17 +337,21 @@ export default function MarketTab({ isActive }: MarketTabProps) {
                 <ToggleGroupItem
                   key={opt.value}
                   value={opt.value}
-                  className="h-7 px-2.5 text-xs flex items-center gap-1 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                  className="h-7 px-2.5 text-xs flex items-center gap-1 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
                 >
                   <span>{opt.label}</span>
                   <span className="inline-flex flex-col leading-none text-[8px] opacity-55">
                     <span
-                      className={cn(sectorSort === opt.value && sectorOrder === 'asc' && 'opacity-100 text-primary')}
+                      className={cn(
+                        sectorSort === opt.value && sectorOrder === 'asc' && 'opacity-100 text-[var(--portfolio-link)]'
+                      )}
                     >
                       ▲
                     </span>
                     <span
-                      className={cn(sectorSort === opt.value && sectorOrder === 'desc' && 'opacity-100 text-primary')}
+                      className={cn(
+                        sectorSort === opt.value && sectorOrder === 'desc' && 'opacity-100 text-[var(--portfolio-link)]'
+                      )}
                     >
                       ▼
                     </span>
@@ -412,12 +416,12 @@ export default function MarketTab({ isActive }: MarketTabProps) {
                           {sector.hotScore}
                         </span>
                         {heldCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-primary/12 text-primary tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-[var(--primary-soft)] text-[var(--portfolio-link)] border border-[var(--primary-border)] tabular-nums">
                             持有 {heldCount}
                           </span>
                         )}
                         {sectorPeriod === '1d' && sector.limitUpCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-rose-500/12 text-[var(--danger)] tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-[var(--up-soft)] text-[var(--danger)] tabular-nums">
                             {sector.limitUpCount} 涨停
                           </span>
                         )}
@@ -462,7 +466,7 @@ export default function MarketTab({ isActive }: MarketTabProps) {
         <section className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="size-4 text-[var(--danger)] shrink-0" />
+              <Sparkles className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">今日涨停潮主线</h2>
               <span className="text-xs text-muted-foreground">按涨停个股所属行业聚合，点击查看关联主题基金</span>
             </div>
@@ -483,7 +487,7 @@ export default function MarketTab({ isActive }: MarketTabProps) {
                 className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/50 hover:bg-secondary/60 hover:border-primary/35 px-3 py-2.5 transition-colors cursor-pointer"
               >
                 <span className="text-xs sm:text-sm font-medium text-foreground truncate">{bucket.name}</span>
-                <span className="px-1.5 py-0.5 rounded-xs text-xs font-bold bg-rose-500/12 text-[var(--danger)] tabular-nums shrink-0">
+                <span className="px-1.5 py-0.5 rounded-xs text-xs font-bold bg-[var(--up-soft)] text-[var(--danger)] tabular-nums shrink-0">
                   {bucket.count} 板
                 </span>
               </button>

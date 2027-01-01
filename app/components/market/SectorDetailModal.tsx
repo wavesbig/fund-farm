@@ -66,12 +66,12 @@ export default function SectorDetailModal({
         <div className="p-4 sm:px-6 border-b border-border space-y-3 shrink-0 bg-background/40">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-primary/12 text-primary font-semibold tabular-nums">
-                <Flame className="size-3" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-secondary text-foreground font-semibold tabular-nums">
+                <Flame className="size-3 text-muted-foreground" />
                 热度 {sector.hotScore}
               </span>
               {sector.limitUpCount > 0 && (
-                <span className="px-2 py-0.5 rounded-xs bg-rose-500/12 text-[var(--danger)] font-medium tabular-nums">
+                <span className="px-2 py-0.5 rounded-xs bg-[var(--up-soft)] text-[var(--danger)] font-medium tabular-nums">
                   {sector.limitUpCount} 家涨停
                 </span>
               )}
@@ -135,7 +135,7 @@ export default function SectorDetailModal({
       <div className="flex-1 overflow-y-auto p-4 sm:px-6 space-y-3 scrollbar-y-styled">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Sparkles className="size-4 text-primary" />
+            <Sparkles className="size-4 text-muted-foreground" />
             <span>关联指数基金 / ETF</span>
           </div>
           {data?.keywords && data.keywords.length > 0 && (
@@ -165,12 +165,12 @@ export default function SectorDetailModal({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-medium text-foreground truncate">{fund.name}</span>
                       {fund.isEtf && (
-                        <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-primary/12 text-primary">
+                        <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-secondary text-muted-foreground">
                           ETF
                         </span>
                       )}
                       {isHolding && (
-                        <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                        <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-[var(--primary-soft)] text-[var(--portfolio-link)] border border-[var(--primary-border)]">
                           已持有
                         </span>
                       )}
@@ -192,8 +192,8 @@ export default function SectorDetailModal({
                     className={cn(
                       'inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-xs font-medium transition-colors shrink-0',
                       isAdded
-                        ? 'text-[var(--success)] bg-emerald-500/10 cursor-default'
-                        : 'text-primary bg-primary/10 hover:bg-primary/20 cursor-pointer'
+                        ? 'text-muted-foreground bg-secondary cursor-default'
+                        : 'text-[var(--portfolio-link)] bg-[var(--primary-soft)] border border-[var(--primary-border)] hover:bg-primary hover:text-primary-foreground cursor-pointer'
                     )}
                   >
                     {isAdded ? (

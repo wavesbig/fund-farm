@@ -165,7 +165,7 @@ export const FundNameCell = memo(
               {hasPending && (
                 <Tooltip delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-semibold rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 leading-none">
+                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-medium rounded bg-[var(--warning-soft)] text-[var(--warning)] border border-[var(--warning-border)] leading-none">
                       待
                     </span>
                   </TooltipTrigger>
@@ -175,7 +175,7 @@ export const FundNameCell = memo(
               {hasDca && (
                 <Tooltip delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-semibold rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 leading-none">
+                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-medium rounded bg-[var(--primary-soft)] text-[var(--portfolio-link)] border border-[var(--primary-border)] leading-none">
                       定
                     </span>
                   </TooltipTrigger>
@@ -185,7 +185,7 @@ export const FundNameCell = memo(
               {isUpdated && (
                 <Tooltip delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-semibold rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 leading-none">
+                    <span className="inline-flex items-center justify-center px-1 h-3.5 text-[10px] font-medium rounded bg-secondary text-muted-foreground border border-border/70 leading-none">
                       ✓
                     </span>
                   </TooltipTrigger>

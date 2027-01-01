@@ -199,7 +199,7 @@ export default function SearchBar({
             <div className="p-2.5 border-b border-border/60 bg-primary/5 flex items-center justify-between text-xs sticky top-0 z-20 backdrop-blur-md rounded-t-lg">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-muted-foreground">已选中</span>
-                <span className="font-semibold text-primary tabular-nums">{selectedFunds.length}</span>
+                <span className="font-semibold text-[var(--portfolio-link)] tabular-nums">{selectedFunds.length}</span>
                 <span className="text-muted-foreground">只基金</span>
               </div>
               <div className="flex items-center gap-2">
@@ -269,7 +269,7 @@ export default function SearchBar({
               {/* 搜索列表底部常驻指引：告知用户直接按 Ctrl+V 粘贴截图识图 */}
               <div className="p-2 px-3 border-t border-border/40 bg-muted/20 flex items-center justify-between text-[11px] text-muted-foreground select-none">
                 <span className="flex items-center gap-1.5 truncate">
-                  <Sparkles className="size-3 text-primary shrink-0" />
+                  <Sparkles className="size-3 text-[var(--portfolio-link)] shrink-0" />
                   <span className="truncate">支持直接按 Ctrl+V 粘贴持仓截图</span>
                 </span>
                 <button
@@ -280,7 +280,7 @@ export default function SearchBar({
                     setShowDropdown(false);
                     handleScanClick();
                   }}
-                  className="text-primary hover:text-primary/80 font-medium flex items-center gap-1 shrink-0 cursor-pointer transition-colors ml-2"
+                  className="text-[var(--portfolio-link)] hover:opacity-80 font-medium flex items-center gap-1 shrink-0 cursor-pointer transition-opacity ml-2"
                 >
                   <Camera className="size-3" />
                   <span>识图导入</span>
@@ -300,7 +300,7 @@ export default function SearchBar({
                   setShowDropdown(false);
                   handleScanClick();
                 }}
-                className="h-7.5 px-3 text-xs gap-1.5 rounded-lg border-border hover:border-primary/40 text-primary hover:text-primary transition-all cursor-pointer shadow-2xs"
+                className="h-7.5 px-3 text-xs gap-1.5 rounded-lg border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--portfolio-link)] hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors cursor-pointer"
               >
                 <Camera className="size-3.5" />
                 <span>尝试截图/拍照智能识别导入</span>

@@ -133,10 +133,18 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
 
   const renderSortArrows = (key: SectorSortKey) => (
     <span className="inline-flex flex-col leading-none text-[8px] opacity-60">
-      <span className={cn(sectorSort === key && sectorSortOrder === 'asc' && 'opacity-100 font-bold text-primary')}>
+      <span
+        className={cn(
+          sectorSort === key && sectorSortOrder === 'asc' && 'opacity-100 font-bold text-[var(--portfolio-link)]'
+        )}
+      >
         ▲
       </span>
-      <span className={cn(sectorSort === key && sectorSortOrder === 'desc' && 'opacity-100 font-bold text-primary')}>
+      <span
+        className={cn(
+          sectorSort === key && sectorSortOrder === 'desc' && 'opacity-100 font-bold text-[var(--portfolio-link)]'
+        )}
+      >
         ▼
       </span>
     </span>
@@ -150,23 +158,23 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
             type="single"
             value={sectorType}
             onValueChange={handleTypeChange}
-            className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+            className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
           >
             <ToggleGroupItem
               value="industry_l1"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               一级行业
             </ToggleGroupItem>
             <ToggleGroupItem
               value="industry_l2"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               细分行业
             </ToggleGroupItem>
             <ToggleGroupItem
               value="concept"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               热门概念
             </ToggleGroupItem>
@@ -176,23 +184,23 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
             type="single"
             value={period}
             onValueChange={handlePeriodChange}
-            className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+            className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
           >
             <ToggleGroupItem
               value="1d"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               今日
             </ToggleGroupItem>
             <ToggleGroupItem
               value="5d"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               近5日
             </ToggleGroupItem>
             <ToggleGroupItem
               value="10d"
-              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
               近10日
             </ToggleGroupItem>
@@ -277,12 +285,12 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-medium text-foreground">{sector.name}</span>
                           {heldCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-primary/12 text-primary tabular-nums">
+                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-[var(--primary-soft)] text-[var(--portfolio-link)] border border-[var(--primary-border)] tabular-nums">
                               持{heldCount}
                             </span>
                           )}
                           {period === '1d' && sector.limitUpCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-rose-500/12 text-[var(--danger)] tabular-nums">
+                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-[var(--up-soft)] text-[var(--danger)] tabular-nums">
                               {sector.limitUpCount}板
                             </span>
                           )}

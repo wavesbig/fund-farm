@@ -275,7 +275,7 @@ export const FilterBar = memo(function FilterBar({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="toolbar-icon-btn"
+                className="toolbar-icon-btn hover:text-[var(--portfolio-link)]"
                 onClick={() => setGroupModalOpen(true)}
                 aria-label="新增分组"
               >
@@ -378,11 +378,12 @@ export const FilterBar = memo(function FilterBar({
                   className={cn(
                     'h-[36px] px-3 gap-1.5 text-[13px] font-medium rounded-lg transition-colors cursor-pointer select-none',
                     'bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] border-[rgba(255,255,255,0.08)] [data-theme=light]:bg-[rgba(0,0,0,0.045)] [data-theme=light]:border-[rgba(0,0,0,0.06)] text-foreground shadow-none',
-                    isSorted && 'border-primary/40 text-primary bg-primary/10 hover:bg-primary/15'
+                    isSorted &&
+                      'border-[var(--primary-border)] text-[var(--portfolio-link)] bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)]'
                   )}
                 >
                   <ArrowUpDown
-                    className={cn('size-3.5', isSorted ? 'text-primary' : 'text-muted-foreground')}
+                    className={cn('size-3.5', isSorted ? 'text-[var(--portfolio-link)]' : 'text-muted-foreground')}
                     strokeWidth={1.8}
                   />
                   <span className="truncate max-w-[120px]">{activeSortLabel}</span>

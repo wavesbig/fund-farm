@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useCallback } from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { Star, X, Sparkles } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import githubImg from '../assets/github.svg';
 import { Button } from '@/components/ui/button';
 import { storageStore } from '@/app/stores/storageStore';
@@ -45,11 +45,10 @@ export default function StarGuideModal({ open, onOpenChange }: StarGuideModalPro
       {/* 顶部行：图标 + 标题 + 关闭 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <div className="size-6 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
-            <Star className="size-3.5 text-amber-400 fill-amber-400" />
+          <div className="size-6 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+            <Star className="size-3.5 text-[var(--portfolio-link)]" />
           </div>
           <span className="font-semibold text-xs text-foreground truncate">喜欢养基场吗？</span>
-          <Sparkles className="size-3 text-amber-300 animate-pulse shrink-0" />
         </div>
 
         <button
@@ -85,10 +84,10 @@ export default function StarGuideModal({ open, onOpenChange }: StarGuideModalPro
           variant="default"
           size="sm"
           onClick={handleGoToStar}
-          className="h-7 px-3 text-[11px] font-medium rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs bg-amber-500 hover:bg-amber-600 text-white border-0 transition-colors"
+          className="h-7 px-3 text-[11px] font-medium rounded-lg flex items-center gap-1.5 cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground border-0 transition-colors"
         >
           <Image src={githubImg} alt="" width={12} height={12} className="size-3 brightness-0 invert" />
-          <span>点亮 Star ⭐</span>
+          <span>去 GitHub 点 Star</span>
         </Button>
       </div>
     </motion.aside>

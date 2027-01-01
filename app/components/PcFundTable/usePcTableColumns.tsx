@@ -1004,7 +1004,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
               <button
                 type="button"
                 onClick={handleBuy}
-                className="px-2 py-0.5 rounded text-xs font-medium text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20 hover:border-emerald-500/40 border border-emerald-500/25 transition-colors cursor-pointer shrink-0"
+                className="px-2 py-0.5 rounded text-xs font-medium text-[var(--portfolio-link)] bg-[var(--primary-soft)] hover:bg-primary hover:text-primary-foreground border border-[var(--primary-border)] hover:border-primary transition-colors cursor-pointer shrink-0"
                 title="买入加仓"
               >
                 加仓
@@ -1014,7 +1014,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
                 type="button"
                 disabled={!hasShare}
                 onClick={handleSell}
-                className="px-2 py-0.5 rounded text-xs font-medium text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 hover:border-rose-500/40 border border-rose-500/25 transition-colors cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="px-2 py-0.5 rounded text-xs font-medium text-foreground/80 bg-secondary/55 hover:bg-secondary hover:text-foreground border border-border/80 transition-colors cursor-pointer shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
                 title={hasShare ? '卖出减仓' : '暂无持仓份额'}
               >
                 减仓
@@ -1042,7 +1042,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
                     onSelect={() => handleMenuAction('edit')}
                     className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
                   >
-                    <FileEdit className="size-3.5 text-primary" />
+                    <FileEdit className="size-3.5 text-muted-foreground" />
                     <span>编辑持仓</span>
                   </DropdownMenuItem>
 
@@ -1050,7 +1050,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
                     onSelect={() => handleMenuAction('dca')}
                     className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
                   >
-                    <CalendarClock className="size-3.5 text-indigo-400" />
+                    <CalendarClock className="size-3.5 text-muted-foreground" />
                     <span>定投计划</span>
                   </DropdownMenuItem>
 
@@ -1058,7 +1058,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
                     onSelect={() => handleMenuAction('convert')}
                     className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
                   >
-                    <ArrowLeftRight className="size-3.5 text-sky-400" />
+                    <ArrowLeftRight className="size-3.5 text-muted-foreground" />
                     <span>基金转换</span>
                   </DropdownMenuItem>
 
@@ -1066,7 +1066,7 @@ export function usePcTableColumns(options: UsePcTableColumnsOptions): ColumnDef<
                     onSelect={() => handleMenuAction('dividend')}
                     className="flex items-center gap-2 py-1.5 px-2 text-xs cursor-pointer"
                   >
-                    <Coins className="size-3.5 text-amber-400" />
+                    <Coins className="size-3.5 text-muted-foreground" />
                     <span>分红方式</span>
                   </DropdownMenuItem>
 

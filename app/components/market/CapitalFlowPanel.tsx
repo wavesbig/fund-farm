@@ -91,7 +91,7 @@ function IntradayFlowChart({ series }: { series: IntradayCapitalFlowPoint[] }) {
             <strong className={getFinColorClass(activePoint.mainNet)}>{formatSignedYi(activePoint.mainNet, 1)}</strong>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-0.5 rounded-full bg-primary/70" />
+            <span className="w-2.5 h-0.5 rounded-full bg-muted-foreground/75" />
             <span className="text-muted-foreground">小单</span>
             <strong className={getFinColorClass(activePoint.smallNet)}>
               {formatSignedYi(activePoint.smallNet, 1)}
@@ -124,7 +124,7 @@ function IntradayFlowChart({ series }: { series: IntradayCapitalFlowPoint[] }) {
           <path
             d={chart.smallPath}
             fill="none"
-            stroke="var(--primary)"
+            stroke="var(--muted-foreground)"
             strokeOpacity={0.55}
             strokeWidth="1.4"
             strokeDasharray="4 2"
@@ -327,7 +327,7 @@ export default function CapitalFlowPanel({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <Wallet className="size-4 text-primary shrink-0" />
+              <Wallet className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">资金走向分析</h2>
             </div>
 
@@ -335,7 +335,7 @@ export default function CapitalFlowPanel({
               type="single"
               value={viewMode}
               onValueChange={handleViewChange}
-              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
             >
               {(
                 [
@@ -348,7 +348,7 @@ export default function CapitalFlowPanel({
                 <ToggleGroupItem
                   key={opt.value}
                   value={opt.value}
-                  className="h-6 px-2 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                  className="h-6 px-2 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
                 >
                   {opt.label}
                 </ToggleGroupItem>
@@ -365,9 +365,9 @@ export default function CapitalFlowPanel({
                   className={cn(
                     'px-1.5 py-0.5 rounded-xs font-medium',
                     data.consecutiveMainFlowDays > 0
-                      ? 'bg-rose-500/12 text-[var(--danger)]'
+                      ? 'bg-[var(--up-soft)] text-[var(--danger)]'
                       : data.consecutiveMainFlowDays < 0
-                        ? 'bg-emerald-500/12 text-[var(--success)]'
+                        ? 'bg-[var(--down-soft)] text-[var(--success)]'
                         : 'bg-secondary text-muted-foreground'
                   )}
                 >
@@ -430,7 +430,7 @@ export default function CapitalFlowPanel({
               type="single"
               value={sectorPeriod}
               onValueChange={(v) => v && onSectorPeriodChange(v as SectorPeriod)}
-              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/70 gap-0.5"
             >
               {(
                 [
@@ -442,7 +442,7 @@ export default function CapitalFlowPanel({
                 <ToggleGroupItem
                   key={opt.value}
                   value={opt.value}
-                  className="h-6 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                  className="h-6 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-[var(--surface-active)] data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
                 >
                   {opt.label}
                 </ToggleGroupItem>
@@ -533,7 +533,7 @@ export default function CapitalFlowPanel({
             <div className="rounded-lg border border-border/70 bg-background/50 p-2.5 space-y-1">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
-                  <Globe2 className="size-3.5 text-primary" />
+                  <Globe2 className="size-3.5 text-muted-foreground" />
                   南向资金（港股通）
                 </span>
                 <span className="text-[11px] tabular-nums">净买入</span>
