@@ -3,34 +3,9 @@ import type { NextRequest } from 'next/server';
 import OpenAI from 'openai';
 import { isArray, isObject, isString } from 'lodash';
 import { verifyRequestAuth } from '@/app/lib/auth';
+import { resolveAiConfig } from '@/app/lib/aiConfig';
 
 export const dynamic = 'force-dynamic';
-
-/**
- * 获取当前有效的大模型配置
- * 优先级：前端传递的配置 > 环境变量配置 > 默认预设
- */
-function resolveAiConfig(bodyConfig: Record<string, any> = {}) {
-  const apiKey =
-    (isString(bodyConfig.apiKey) && bodyConfig.apiKey.trim()) ||
-    process.env.OPENAI_API_KEY ||
-    process.env.AI_API_KEY ||
-    '';
-
-  const baseURL =
-    (isString(bodyConfig.baseURL) && bodyConfig.baseURL.trim()) ||
-    process.env.OPENAI_BASE_URL ||
-    process.env.AI_BASE_URL ||
-    'https://api.deepseek.com/v1';
-
-  const model =
-    (isString(bodyConfig.model) && bodyConfig.model.trim()) ||
-    process.env.OPENAI_MODEL ||
-    process.env.AI_MODEL ||
-    'deepseek-chat';
-
-  return { apiKey, baseURL, model };
-}
 
 /**
  * GET: 查询服务端是否已通过环境变量配置了通用大模型

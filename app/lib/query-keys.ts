@@ -44,3 +44,19 @@ export const isQdiiFund = (fundCode: string | number) => ['isQdiiFund', String(f
 
 /** 天天基金 FundValuationLast 批量估值接口缓存键 */
 export const fundValuationLast = (fundCode: string | number) => ['fundValuationLast', String(fundCode).trim()] as const;
+
+export const marketOverview = () => ['marketOverview'] as const;
+
+export const marketFlows = (days: number, sectorPeriod: string) => ['marketFlows', days, sectorPeriod] as const;
+
+export const marketHotSectors = (
+  type: string,
+  period: string,
+  sort: string,
+  order: string,
+  filterNoise: boolean,
+  holdingSignature = ''
+) => ['marketHotSectors', type, period, sort, order, filterNoise, holdingSignature] as const;
+
+export const marketSectorDetail = (codeOrName: string, type?: string) =>
+  ['marketSectorDetail', codeOrName, type || ''] as const;
