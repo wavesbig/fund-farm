@@ -581,22 +581,23 @@ export default function FundTagsEditDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="glass card modal trade-modal flex max-h-[min(85vh,640px)] flex-col gap-0 overflow-hidden p-0 max-w-[420px] w-[90vw] z-[99]"
-        overlayClassName="modal-overlay"
+        className="sm:max-w-[420px] flex max-h-[min(85vh,640px)] flex-col gap-0 overflow-hidden p-0 rounded-2xl border border-border bg-card shadow-2xl z-[99]"
+        style={{ maxWidth: 'min(420px, 90vw)' }}
+        overlayClassName="z-[99]"
       >
         <DialogTitle className="sr-only">编辑标签</DialogTitle>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="title shrink-0 border-b border-[var(--border)] px-4 py-3 flex items-center justify-between">
+          <div className="shrink-0 border-b border-border/70 px-5 py-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <Tag className="w-5 h-5 text-primary shrink-0" />
-              <span className="font-semibold text-base text-foreground">编辑标签</span>
+              <Tag className="w-4 h-4 text-[var(--portfolio-link)] shrink-0" />
+              <span className="font-semibold text-[15px] tracking-tight text-foreground">编辑标签</span>
               {allFunds.length > 1 && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setSyncModalOpen(true)}
-                  className="h-7 px-2.5 rounded-full text-xs gap-1 text-primary bg-white/5 border-primary/30 shrink-0"
+                  className="h-7 px-2.5 rounded-full text-xs gap-1 text-[var(--portfolio-link)] bg-[var(--primary-soft)] border-[var(--primary-border)] shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>同步</span>
@@ -606,7 +607,7 @@ export default function FundTagsEditDialog({
             <Button
               variant="ghost"
               size="icon"
-              className="w-8 h-8 rounded-full text-[var(--muted)] hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer"
               aria-label="关闭"
               title="关闭"
               onClick={() => onOpenChange(false)}
@@ -614,7 +615,7 @@ export default function FundTagsEditDialog({
               <X className="w-4 h-4" />
             </Button>
           </div>
-          <div className="scrollbar-y-styled min-h-0 flex-1 overflow-y-auto px-4 py-4">{body}</div>
+          <div className="scrollbar-y-styled min-h-0 flex-1 overflow-y-auto px-5 py-4">{body}</div>
         </div>
       </DialogContent>
     </Dialog>
