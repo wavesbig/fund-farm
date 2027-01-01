@@ -3062,7 +3062,8 @@ export default function HomePage() {
     dynamicStyleOverride,
     containerWidthOverride,
     showGroupDropdownOverride,
-    aiConfigOverride
+    aiConfigOverride,
+    options?: { closeModal?: boolean }
   ) => {
     e?.preventDefault?.();
     const seconds = secondsOverride ?? tempSeconds;
@@ -3141,14 +3142,18 @@ export default function HomePage() {
       // 立即持久化落盘至本地 SQLite 数据库，避免防抖遗漏
       saveSqliteKey('customSettings', nextCustomSettings);
     } catch {}
-    setSettingsOpen(false);
+    if (options?.closeModal !== false) {
+      setSettingsOpen(false);
+    }
   };
 
   const handleResetContainerWidth = () => {
     setContainerWidth(1200);
     try {
       const parsed = useStorageStore.getState().customSettings || {};
-      setCustomSettings({ ...parsed, pcContainerWidth: 1200 });
+      const nextCustomSettings = { ...parsed, pcContainerWidth: 1200 };
+      setCustomSettings(nextCustomSettings);
+      saveSqliteKey('customSettings', nextCustomSettings);
     } catch {}
   };
 

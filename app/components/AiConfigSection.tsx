@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  RotateCcw,
   Save,
   Check,
   ListFilter
@@ -46,7 +47,9 @@ export interface AiConfigSectionRef {
 
 export interface AiConfigSectionProps {
   onAiConfigChange?: (cfg: AiConfig) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   showImmediateSaveButton?: boolean;
+  showTestButton?: boolean;
   onSaved?: () => void;
   className?: string;
 }
@@ -175,7 +178,7 @@ const PRESETS: ProviderPreset[] = [
 ];
 
 const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(function AiConfigSection(
-  { onAiConfigChange, showImmediateSaveButton = true, onSaved, className },
+  { onAiConfigChange, onDirtyChange, showImmediateSaveButton = true, showTestButton = true, onSaved, className },
   ref
 ) {
   const setCustomSettings = useStorageStore((s) => s.setCustomSettings);
@@ -185,6 +188,12 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
   const [model, setModel] = useState('deepseek-chat');
   const [enabled, setEnabled] = useState(true);
   const [showKey, setShowKey] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<AiConfig>({
+    enabled: true,
+    apiKey: '',
+    baseURL: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat'
+  });
 
   const [modelList, setModelList] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
@@ -197,13 +206,27 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
 
   // 初始化读取配置
   useEffect(() => {
+    const applyLoaded = (cfg: Record<string, any> | undefined) => {
+      if (!cfg || !isObject(cfg)) return;
+      const nextApiKey = isString(cfg.apiKey) ? cfg.apiKey : '';
+      const nextBaseURL = isString(cfg.baseURL) && cfg.baseURL.trim() ? cfg.baseURL : 'https://api.deepseek.com/v1';
+      const nextModel = isString(cfg.model) && cfg.model.trim() ? cfg.model : 'deepseek-chat';
+      const nextEnabled = isBoolean(cfg.enabled) ? cfg.enabled : true;
+
+      setApiKey(nextApiKey);
+      setBaseURL(nextBaseURL);
+      setModel(nextModel);
+      setEnabled(nextEnabled);
+      setSavedSnapshot({
+        enabled: nextEnabled,
+        apiKey: nextApiKey.trim(),
+        baseURL: nextBaseURL.trim() || 'https://api.deepseek.com/v1',
+        model: nextModel.trim() || 'deepseek-chat'
+      });
+    };
+
     const memoryAi = useStorageStore.getState().customSettings?.aiConfig as Record<string, any> | undefined;
-    if (memoryAi && isObject(memoryAi)) {
-      if (isString(memoryAi.apiKey)) setApiKey(memoryAi.apiKey);
-      if (isString(memoryAi.baseURL) && memoryAi.baseURL.trim()) setBaseURL(memoryAi.baseURL);
-      if (isString(memoryAi.model) && memoryAi.model.trim()) setModel(memoryAi.model);
-      if (isBoolean(memoryAi.enabled)) setEnabled(memoryAi.enabled);
-    }
+    applyLoaded(memoryAi);
 
     const fetchLatestFromDb = async () => {
       try {
@@ -214,12 +237,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
         const json = await res.json();
         const dbCustomSettings = json?.value;
         const dbAi = dbCustomSettings?.aiConfig as Record<string, any> | undefined;
-        if (dbAi && isObject(dbAi)) {
-          if (isString(dbAi.apiKey)) setApiKey(dbAi.apiKey);
-          if (isString(dbAi.baseURL) && dbAi.baseURL.trim()) setBaseURL(dbAi.baseURL);
-          if (isString(dbAi.model) && dbAi.model.trim()) setModel(dbAi.model);
-          if (isBoolean(dbAi.enabled)) setEnabled(dbAi.enabled);
-        }
+        applyLoaded(dbAi);
       } catch {
         // ignore
       }
@@ -228,15 +246,26 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
     fetchLatestFromDb();
   }, []);
 
+  // 用 ref 持有最新回调，避免父组件传入内联函数触发无限重渲染
+  const onAiConfigChangeRef = React.useRef(onAiConfigChange);
+  useEffect(() => {
+    onAiConfigChangeRef.current = onAiConfigChange;
+  }, [onAiConfigChange]);
+
+  const onDirtyChangeRef = React.useRef(onDirtyChange);
+  useEffect(() => {
+    onDirtyChangeRef.current = onDirtyChange;
+  }, [onDirtyChange]);
+
   // 状态变化时通知外部父组件
   useEffect(() => {
-    onAiConfigChange?.({
+    onAiConfigChangeRef.current?.({
       enabled,
       apiKey: apiKey.trim(),
       baseURL: baseURL.trim() || 'https://api.deepseek.com/v1',
       model: model.trim() || 'deepseek-chat'
     });
-  }, [enabled, apiKey, baseURL, model, onAiConfigChange]);
+  }, [enabled, apiKey, baseURL, model]);
 
   const activePresetId = React.useMemo(() => {
     const matched = PRESETS.find((p) => p.id !== 'custom' && p.baseURL === baseURL && (p.model === model || !baseURL));
@@ -391,13 +420,39 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
     }
   };
 
+  const normalizedDraft: AiConfig = {
+    enabled,
+    apiKey: apiKey.trim(),
+    baseURL: baseURL.trim() || 'https://api.deepseek.com/v1',
+    model: model.trim() || 'deepseek-chat'
+  };
+
+  const isDirty =
+    normalizedDraft.enabled !== savedSnapshot.enabled ||
+    normalizedDraft.apiKey !== savedSnapshot.apiKey ||
+    normalizedDraft.baseURL !== savedSnapshot.baseURL ||
+    normalizedDraft.model !== savedSnapshot.model;
+
+  useEffect(() => {
+    onDirtyChangeRef.current?.(isDirty);
+  }, [isDirty]);
+
+  const handleResetChanges = () => {
+    setEnabled(savedSnapshot.enabled);
+    setApiKey(savedSnapshot.apiKey);
+    setBaseURL(savedSnapshot.baseURL);
+    setModel(savedSnapshot.model);
+    setTestResult(null);
+    setModelFetchMsg('');
+  };
+
   /**
    * 持久化保存 AI 配置
    */
   const handleSaveImmediate = async () => {
     const hasKey = Boolean(apiKey.trim());
     const nextAiConfig: AiConfig = {
-      enabled: hasKey ? true : enabled,
+      enabled,
       apiKey: apiKey.trim(),
       baseURL: baseURL.trim() || 'https://api.deepseek.com/v1',
       model: model.trim() || 'deepseek-chat'
@@ -407,19 +462,20 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
     const nextCustomSettings = {
       ...currentSettings,
       aiConfig: nextAiConfig,
-      scanEngineMode: hasKey ? 'ai' : 'local'
+      scanEngineMode: enabled && hasKey ? 'ai' : 'local'
     };
 
     setCustomSettings(nextCustomSettings);
 
     try {
       await saveSqliteKey('customSettings', nextCustomSettings);
+      setSavedSnapshot(nextAiConfig);
       setSaveSuccess(true);
-      sonnerToast.success(hasKey ? 'AI 大模型配置已启用并保存' : 'AI 配置已保存');
+      sonnerToast.success(enabled && hasKey ? 'AI 大模型配置已保存并启用' : 'AI 配置已保存');
       setTimeout(() => {
         setSaveSuccess(false);
         onSaved?.();
-      }, 350);
+      }, 600);
     } catch (err) {
       console.error('[AiConfigSection] save failed:', err);
       sonnerToast.error('保存失败，请稍后重试');
@@ -452,7 +508,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                 htmlFor="ai-master-switch"
                 className="text-sm font-semibold tracking-tight text-foreground cursor-pointer"
               >
-                AI 截图智能识别
+                启用 AI 助手
               </Label>
               <Badge
                 variant="outline"
@@ -460,7 +516,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                   'text-xs px-2 py-0.5 font-medium rounded-full border shrink-0',
                   enabled
                     ? apiKey.trim()
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                      ? 'bg-[var(--down-soft)] text-[var(--success)] border-[var(--down-border)]'
                       : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
                     : 'bg-muted/30 text-muted-foreground border-border'
                 )}
@@ -469,7 +525,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-              通过大模型视觉能力解析持仓截图中的基金代码与份额，实现极速导入
+              用于持仓截图智能识别与行情页 AI 盘面简评（兼容 OpenAI 接口）
             </p>
           </div>
         </div>
@@ -720,7 +776,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
             <div
               className={cn(
                 'text-xs mt-1 flex items-center gap-1.5',
-                modelList.length > 0 ? 'text-emerald-500' : 'text-muted-foreground'
+                modelList.length > 0 ? 'text-[var(--success)]' : 'text-muted-foreground'
               )}
             >
               {modelList.length > 0 && <CheckCircle2 className="size-3.5" />}
@@ -728,61 +784,84 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
             </div>
           )}
         </div>
+      </div>
 
-        {/* 4. 测试与保存 */}
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-border">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleTestConnection}
-              disabled={testing || !apiKey.trim()}
+      {/* 4. 表单独立操作栏（置于禁用区域外部，关闭总开关后依然可点击保存） */}
+      {(showTestButton || showImmediateSaveButton || testResult) && (
+        <div className="flex flex-col gap-2.5 pt-1">
+          {testResult && (
+            <div
               className={cn(
-                'h-9 px-3.5 text-xs font-medium gap-1.5 rounded-lg border-border hover:border-primary/40 transition-colors cursor-pointer',
-                testResult?.success && 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
+                'flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-xl border animate-in fade-in duration-150 min-w-0',
+                testResult.success
+                  ? 'bg-[var(--down-soft)] text-[var(--success)] border-[var(--down-border)]'
+                  : 'bg-destructive/10 text-destructive border-destructive/25'
               )}
             >
-              <RefreshCw className={cn('size-3.5', testing && 'animate-spin')} />
-              <span>{testing ? '测试中…' : testResult?.success ? '测试通过' : '测试连接'}</span>
-            </Button>
+              {testResult.success ? (
+                <CheckCircle2 className="size-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="size-3.5 shrink-0" />
+              )}
+              <span className="truncate font-mono">{testResult.message}</span>
+            </div>
+          )}
 
-            {testResult && (
-              <div
-                className={cn(
-                  'flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border animate-in fade-in zoom-in-95 duration-200 min-w-0',
-                  testResult.success
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
-                    : 'bg-destructive/10 text-destructive border-destructive/25'
+          {(showTestButton || showImmediateSaveButton) && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-border/70">
+              <div className="flex items-center gap-2 min-w-0">
+                {showTestButton && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleTestConnection}
+                    disabled={!enabled || testing || !apiKey.trim()}
+                    className={cn(
+                      'h-9 px-3.5 text-xs font-medium gap-1.5 rounded-lg border-border hover:border-[var(--primary-border)] transition-colors cursor-pointer',
+                      testResult?.success && 'border-[var(--down-border)] text-[var(--success)] bg-[var(--down-soft)]'
+                    )}
+                  >
+                    <RefreshCw className={cn('size-3.5', testing && 'animate-spin')} />
+                    <span>{testing ? '测试中…' : testResult?.success ? '测试通过' : '测试连接'}</span>
+                  </Button>
                 )}
-              >
-                {testResult.success ? (
-                  <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
-                ) : (
-                  <AlertCircle className="size-3.5 shrink-0" />
-                )}
-                <span className="truncate max-w-[220px] sm:max-w-[340px] font-mono">{testResult.message}</span>
               </div>
-            )}
-          </div>
 
-          {showImmediateSaveButton && (
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={handleSaveImmediate}
-              className={cn(
-                'h-9 px-4 text-xs font-medium gap-1.5 rounded-lg transition-all duration-150 ease-out shadow-xs cursor-pointer',
-                saveSuccess && 'bg-emerald-600 hover:bg-emerald-600/90 text-white'
+              {showImmediateSaveButton && (
+                <div className="flex items-center gap-2 shrink-0">
+                  {isDirty && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetChanges}
+                      className="h-9 px-3 text-xs font-medium gap-1.5 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      <span>撤销</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant={isDirty || saveSuccess ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={handleSaveImmediate}
+                    disabled={!isDirty && !saveSuccess}
+                    className={cn(
+                      'h-9 px-4 text-xs font-medium gap-1.5 rounded-lg transition-colors cursor-pointer',
+                      saveSuccess && 'bg-primary text-primary-foreground'
+                    )}
+                  >
+                    {saveSuccess ? <Check className="size-3.5" /> : <Save className="size-3.5" />}
+                    <span>{saveSuccess ? '已保存' : isDirty ? '保存配置' : '已保存'}</span>
+                  </Button>
+                </div>
               )}
-            >
-              {saveSuccess ? <Check className="size-3.5" /> : <Save className="size-3.5" />}
-              <span>{saveSuccess ? '已保存 ✓' : '保存配置'}</span>
-            </Button>
+            </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 });

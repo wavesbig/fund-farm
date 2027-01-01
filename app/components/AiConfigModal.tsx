@@ -48,7 +48,7 @@ export default function AiConfigModal({ onClose }: AiConfigModalProps) {
         {/* 固定 Header */}
         <DialogHeader className="px-6 py-4 border-b border-border shrink-0 text-left bg-card">
           <div className="flex items-center gap-3">
-            <div className="size-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary border border-primary/20 shrink-0 shadow-xs">
+            <div className="size-9 rounded-xl flex items-center justify-center bg-[var(--primary-soft)] text-[var(--portfolio-link)] border border-[var(--primary-border)] shrink-0">
               <Sparkles className="size-5" />
             </div>
             <div>
@@ -56,15 +56,15 @@ export default function AiConfigModal({ onClose }: AiConfigModalProps) {
                 AI 大模型配置
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                配置兼容 OpenAI 格式的大模型，启用持仓智能截图识别
+                配置兼容 OpenAI 格式的大模型，用于持仓截图识别与行情 AI 盘面简评
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        {/* 中间自适应滚动内容区 */}
+        {/* 中间自适应滚动内容区：隐藏表单内重复按钮，统一由底部 Footer 承担测试与保存 */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 scrollbar-y-styled">
-          <AiConfigSection ref={sectionRef} showImmediateSaveButton={false} onSaved={onClose} />
+          <AiConfigSection ref={sectionRef} showImmediateSaveButton={false} showTestButton={false} onSaved={onClose} />
         </div>
 
         {/* 底部固定常驻 Footer：无需滚动到底部即可直接保存与测试 */}
