@@ -1,69 +1,33 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { ChevronRight, TrendingUp, BarChart3, Activity, CheckCircle, PlusCircle } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { useReactTable, getCoreRowModel, flexRender, ColumnDef } from '@tanstack/react-table';
-import { fetchFundValuationRanking, fetchFundPeriodReturns } from '../api/fund';
+import React, { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isObject, isString } from 'lodash';
+import { ChevronRight, Flame, Layers, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { useStorageStore, useModalStore } from '../stores';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Button } from '@/components/ui/button';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import MobileFundCardDrawer from './MobileFundCardDrawer';
-import FundCard from './FundCard';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { useModalStore, useStorageStore } from '../stores';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@/components/ui/pagination';
-
-interface FundDetailDialogProps {
-  cardDialogRow: any;
-  getFundCardProps: (row: any) => any;
-  setCardDialogRow: (row: any) => void;
-}
-
-function FundDetailDialog({ cardDialogRow, getFundCardProps, setCardDialogRow }: FundDetailDialogProps) {
-  const isAnySubModalOpen = useModalStore(
-    (s) =>
-      s.dataSourceModal.open ||
-      s.tradeModal.open ||
-      s.holdingModal.open ||
-      s.dcaModal.open ||
-      s.dividendMethodModal.open ||
-      s.convertModal.open ||
-      s.fundTagsEdit.open ||
-      s.historyModal.open ||
-      s.actionModal.open ||
-      s.selectHoldingGroupModal.open ||
-      s.addHistoryModal.open
-  );
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !isAnySubModalOpen) setCardDialogRow(null);
-      }}
-    >
-      <DialogContent
-        className="sm:max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden"
-        onPointerDownOutside={(e) => {
-          if (isAnySubModalOpen) e.preventDefault();
-        }}
-      >
-        <DialogHeader className="flex-shrink-0 flex flex-row items-center justify-between gap-2 space-y-0 px-6 pb-4 pt-6 text-left border-b border-[var(--border)]">
-          <DialogTitle className="text-base font-semibold text-[var(--text)]">基金详情</DialogTitle>
-        </DialogHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 scrollbar-y-styled">
-          {cardDialogRow && getFundCardProps ? (
-            <FundCard {...getFundCardProps(cardDialogRow)} layoutMode="drawer" />
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+import * as qk from '../lib/query-keys';
+import {
+  fetchHotSectorsClient,
+  fetchMarketAiBriefClient,
+  fetchMarketFlowsClient,
+  fetchMarketOverviewClient
+} from '../lib/market/client';
+import type {
+  HotSectorItem,
+  MarketAiBriefResponse,
+  SectorCategory,
+  SectorPeriod,
+  SectorSortKey
+} from '../lib/market/types';
+import SentimentPanel from './market/SentimentPanel';
+import CapitalFlowPanel from './market/CapitalFlowPanel';
+import { formatSignedPct, formatSignedYi, getFinColorClass, getSectorPeriodMetrics } from './market/formatters';
 
 export interface MarketTabProps {
   onAddFund?: (fund: { code: string; name: string }) => void;
@@ -71,628 +35,462 @@ export interface MarketTabProps {
   isActive?: boolean;
 }
 
-export default function MarketTab({ onAddFund, getFundCardProps, isActive }: MarketTabProps) {
-  const [detailFund, setDetailFund] = useState<any>(null);
-  const [detailFundExtra, setDetailFundExtra] = useState<any>(null);
-  const [pageIndex, setPageIndex] = useState(1);
-
-  useEffect(() => {
-    if (detailFund) {
-      setDetailFundExtra(null);
-      fetchFundPeriodReturns(detailFund.bzdm)
-        .then((data) => {
-          setDetailFundExtra(data);
-        })
-        .catch(() => {});
-    }
-  }, [detailFund]);
-
-  const [activeTab, setActiveTab] = useState<'increase' | 'decrease' | 'hot' | 'actual'>('increase');
-  const [sectorFilter, setSectorFilter] = useState<'industry' | 'concept' | 'all'>('industry');
-  const [sectorSort, setSectorSort] = useState<'change_pct' | 'net_inflow'>('change_pct');
-  const [sectorSortOrder, setSectorSortOrder] = useState<'desc' | 'asc'>('desc');
+export default function MarketTab({ isActive }: MarketTabProps) {
   const isMobile = useIsMobile();
+  const queryClient = useQueryClient();
 
-  const funds = useStorageStore((s) => s.funds);
+  const [flowDays, setFlowDays] = useState<number>(10);
+  const [flowSectorPeriod, setFlowSectorPeriod] = useState<SectorPeriod>('1d');
 
-  // Queries for Hot Sectors
-  const { data: sectorEstimates, isLoading: sectorsLoading } = useQuery({
-    queryKey: ['hotSectors'],
-    queryFn: async () => [],
-    enabled: Boolean(isActive),
-    staleTime: 120000
+  const [sectorType, setSectorType] = useState<SectorCategory>('industry_l1');
+  const [sectorPeriod, setSectorPeriod] = useState<SectorPeriod>('1d');
+  const [sectorSort, setSectorSort] = useState<SectorSortKey>('hot');
+  const [sectorOrder, setSectorOrder] = useState<'desc' | 'asc'>('desc');
+  const [filterNoise, setFilterNoise] = useState<boolean>(true);
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+
+  const [aiBrief, setAiBrief] = useState<MarketAiBriefResponse | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const holdings = useStorageStore((s) => s.holdings);
+  const holdingCodes = useMemo(() => {
+    if (!isObject(holdings)) return [];
+    return Object.entries(holdings as Record<string, any>)
+      .filter(([, h]) => Number(h?.share) > 0)
+      .map(([code]) => code)
+      .sort();
+  }, [holdings]);
+  const holdingSignature = holdingCodes.join(',');
+
+  const enabled = Boolean(isActive);
+
+  // 1. 市场情绪与广度总览
+  const {
+    data: overview,
+    isLoading: overviewLoading,
+    isFetching: overviewFetching
+  } = useQuery({
+    queryKey: qk.marketOverview(),
+    queryFn: () => fetchMarketOverviewClient(false),
+    enabled,
+    staleTime: 45 * 1000,
+    refetchOnWindowFocus: false
   });
 
-  const filteredAndSortedSectors = useMemo(() => {
-    if (!sectorEstimates) return [];
+  // 2. 资金走向全景
+  const {
+    data: flows,
+    isLoading: flowsLoading,
+    isFetching: flowsFetching
+  } = useQuery({
+    queryKey: qk.marketFlows(flowDays, flowSectorPeriod),
+    queryFn: () => fetchMarketFlowsClient({ days: flowDays, sectorPeriod: flowSectorPeriod }),
+    enabled,
+    staleTime: 45 * 1000,
+    refetchOnWindowFocus: false
+  });
 
-    let result = sectorEstimates as any[];
-    if (sectorFilter !== 'all') {
-      result = result.filter((s) => s.sector_type === sectorFilter);
+  // 3. 近期热点板块（含持仓共振）
+  const {
+    data: sectorsData,
+    isLoading: sectorsLoading,
+    isFetching: sectorsFetching
+  } = useQuery({
+    queryKey: qk.marketHotSectors(sectorType, sectorPeriod, sectorSort, sectorOrder, filterNoise, holdingSignature),
+    queryFn: () =>
+      fetchHotSectorsClient({
+        type: sectorType,
+        period: sectorPeriod,
+        sort: sectorSort,
+        order: sectorOrder,
+        filterNoise,
+        limit: isMobile ? 8 : 15,
+        holdingCodes
+      }),
+    enabled,
+    staleTime: 45 * 1000,
+    refetchOnWindowFocus: false
+  });
+
+  const handleRefreshAll = async () => {
+    if (isManualRefreshing) return;
+    setIsManualRefreshing(true);
+    try {
+      const [nextOverview, nextFlows, nextSectors] = await Promise.all([
+        fetchMarketOverviewClient(true),
+        fetchMarketFlowsClient({ days: flowDays, sectorPeriod: flowSectorPeriod, force: true }),
+        fetchHotSectorsClient({
+          type: sectorType,
+          period: sectorPeriod,
+          sort: sectorSort,
+          order: sectorOrder,
+          filterNoise,
+          limit: isMobile ? 8 : 15,
+          holdingCodes,
+          force: true
+        })
+      ]);
+      queryClient.setQueryData(qk.marketOverview(), nextOverview);
+      queryClient.setQueryData(qk.marketFlows(flowDays, flowSectorPeriod), nextFlows);
+      queryClient.setQueryData(
+        qk.marketHotSectors(sectorType, sectorPeriod, sectorSort, sectorOrder, filterNoise, holdingSignature),
+        nextSectors
+      );
+      toast.success('已刷新市场情报');
+    } catch (err: any) {
+      toast.error(err?.message || '刷新失败，请稍后重试');
+    } finally {
+      setIsManualRefreshing(false);
     }
+  };
 
-    result = [...result].sort((a, b) => {
-      const valA = a[sectorSort] || 0;
-      const valB = b[sectorSort] || 0;
-      return sectorSortOrder === 'desc' ? valB - valA : valA - valB;
+  const handleRequestAiBrief = async (force = false) => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const customAi = useStorageStore.getState().customSettings?.aiConfig as Record<string, any> | undefined;
+      const bodyConfig: { apiKey?: string; baseURL?: string; model?: string } = {};
+      if (isObject(customAi) && customAi.enabled !== false) {
+        if (isString(customAi.apiKey) && customAi.apiKey.trim()) bodyConfig.apiKey = customAi.apiKey.trim();
+        if (isString(customAi.baseURL) && customAi.baseURL.trim()) bodyConfig.baseURL = customAi.baseURL.trim();
+        if (isString(customAi.model) && customAi.model.trim()) bodyConfig.model = customAi.model.trim();
+      }
+      const brief = await fetchMarketAiBriefClient({
+        ...bodyConfig,
+        holdingCodes,
+        force
+      });
+      setAiBrief(brief);
+    } catch (err: any) {
+      const msg = err?.message || '生成 AI 盘面简评失败';
+      setAiError(msg);
+      if (err?.code === 'NO_API_KEY') {
+        toast.info('尚未配置 AI 大模型密钥，可在设置中一键配置');
+      } else {
+        toast.error(msg);
+      }
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleOpenSectorDetail = (sector: Pick<HotSectorItem, 'code' | 'name' | 'type'> | { name: string }) => {
+    const isFull = 'code' in sector && Boolean(sector.code);
+    useModalStore.setState({
+      sectorDetailModal: {
+        open: true,
+        code: isFull ? (sector as HotSectorItem).code : undefined,
+        name: sector.name,
+        type: isFull ? (sector as HotSectorItem).type : undefined,
+        initialSector: isFull ? sector : null
+      }
     });
-
-    return result.slice(0, isMobile ? 4 : 10);
-  }, [sectorEstimates, sectorFilter, sectorSort, sectorSortOrder, isMobile]);
-
-  // Query for Valuation Ranking
-  const { data: rankingData, isLoading: rankingLoading } = useQuery({
-    queryKey: ['valuationRanking', activeTab, pageIndex],
-    queryFn: async () => {
-      let sort = 3;
-      let order = 'desc';
-
-      if (activeTab === 'decrease') {
-        sort = 3;
-        order = 'asc';
-      } else if (activeTab === 'hot') {
-        sort = 4;
-        order = 'desc';
-      } else if (activeTab === 'actual') {
-        sort = 5;
-        order = 'desc';
-      }
-
-      const res = await fetchFundValuationRanking(sort, order, pageIndex, 20);
-      return res?.Data?.list || [];
-    },
-    enabled: Boolean(isActive),
-    staleTime: 120000
-  });
-
-  const formatPercent = (val: any) => {
-    if (val === undefined || val === null || val === '---' || val === '') return '--';
-    const num = parseFloat(val);
-    if (!Number.isFinite(num)) return '0.00%';
-    return `${num > 0 ? '+' : ''}${num.toFixed(2)}%`;
   };
 
-  const getColorClass = (val: any) => {
-    const num = parseFloat(val);
-    if (!Number.isFinite(num) || num === 0) return 'text-[var(--foreground)]';
-    return num > 0 ? 'text-[var(--danger)]' : 'text-[var(--success)]';
+  const handleSortToggle = (val: string) => {
+    if (!val) {
+      setSectorOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else if (sectorSort === val) {
+      setSectorOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSectorSort(val as SectorSortKey);
+      setSectorOrder('desc');
+    }
   };
 
-  const rankingTableColumns = useMemo<ColumnDef<any>[]>(() => {
-    const columns: ColumnDef<any>[] = [
-      {
-        accessorKey: 'bzdm',
-        header: '基金名称',
-        meta: { align: 'text-left', flex: 2 },
-        cell: (info) => {
-          const fund = info.row.original;
-          const isAdded = funds?.some?.((f) => f.code === fund.bzdm);
-          return (
-            <div className="w-full">
-              <div className="flex items-start gap-1.5 mb-1">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!isAdded && onAddFund) {
-                          onAddFund({ code: fund.bzdm, name: fund.jjjc });
-                        }
-                      }}
-                      className={cn(
-                        'focus:outline-none flex-shrink-0 mt-[2px]',
-                        isAdded
-                          ? 'text-[var(--success)] cursor-default'
-                          : 'text-muted-foreground opacity-50 hover:opacity-100 hover:text-primary transition-colors cursor-pointer'
-                      )}
-                      disabled={isAdded}
-                    >
-                      {isAdded ? <CheckCircle size={16} /> : <PlusCircle size={16} />}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{isAdded ? '已添加' : '添加'}</p>
-                  </TooltipContent>
-                </Tooltip>
-                <span
-                  className="font-medium text-sm sm:text-base whitespace-normal break-all leading-snug cursor-pointer hover:text-primary transition-colors"
-                  onClick={() => setDetailFund(fund)}
-                >
-                  {fund.jjjc}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 pl-5">
-                <span className="text-xs text-muted-foreground font-mono">#{fund.bzdm}</span>
-                {fund.FType && (
-                  <span className="fund-tag text-xs px-1.5 py-0.5 rounded-sm opacity-75 border border-current">
-                    {fund.FType.split('-')[0]}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        }
-      },
-      {
-        accessorKey: 'jzzzl',
-        header: '最新涨幅',
-        meta: { align: 'text-right', flex: 1 },
-        cell: (info) => {
-          const fund = info.row.original;
-          return (
-            <div className="flex flex-col items-end justify-center w-full">
-              <span className={cn('text-sm sm:text-base font-semibold', getColorClass(fund.jzzzl))}>
-                {formatPercent(fund.jzzzl)}
-              </span>
-              <span className="text-xs text-muted-foreground mt-0.5">{fund.gxrq?.slice(5)}</span>
-            </div>
-          );
-        }
-      },
-      {
-        accessorKey: 'gszzl',
-        header: '估算涨幅',
-        meta: { align: 'text-right', flex: 1 },
-        cell: (info) => {
-          const fund = info.row.original;
-          return (
-            <div className="flex flex-col items-end justify-center w-full">
-              <span className={cn('text-sm sm:text-base font-bold', getColorClass(fund.gszzl))}>
-                {formatPercent(fund.gszzl)}
-              </span>
-            </div>
-          );
-        }
-      }
-    ];
-
-    return columns;
-  }, [funds, onAddFund]);
-
-  const rankingTable = useReactTable({
-    data: rankingData || [],
-    columns: rankingTableColumns,
-    getCoreRowModel: getCoreRowModel()
-  });
+  const sectors = sectorsData?.items || [];
+  const holdingResonance = sectorsData?.holdingResonance || {};
+  const topLimitUpSectors = overview?.limitStats?.topLimitUpSectors || [];
 
   return (
-    <div className="market-tab-container flex flex-col min-h-[60vh]">
-      {/* 热门板块 */}
-      {(sectorsLoading || (sectorEstimates && (sectorEstimates as any[]).length > 0)) && (
-        <div className="market-section">
-          <div className="market-section-header">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <h2 className="market-section-title whitespace-nowrap flex-shrink-0">热门板块</h2>
-              <ToggleGroup
-                type="single"
-                value={sectorFilter}
-                onValueChange={(v) => v && setSectorFilter(v as any)}
-                className="bg-black/5 dark:bg-white/10 p-0.5 rounded-md border border-black/5 dark:border-white/5 gap-0 shadow-inner"
-              >
-                <ToggleGroupItem
-                  value="industry"
-                  className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-                >
-                  行业
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="concept"
-                  className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-                >
-                  概念
-                </ToggleGroupItem>
-              </ToggleGroup>
+    <div className="market-tab-container flex flex-col gap-4 min-h-[60vh]">
+      {/* 模块一：市场情绪温度计 + 广度/涨跌停/成交额/风格 + AI 简评 */}
+      <SentimentPanel
+        data={overview}
+        isLoading={overviewLoading}
+        isRefreshing={isManualRefreshing || overviewFetching || flowsFetching || sectorsFetching}
+        onRefresh={handleRefreshAll}
+        aiBrief={aiBrief}
+        aiLoading={aiLoading}
+        aiError={aiError}
+        onRequestAiBrief={handleRequestAiBrief}
+        onDismissAiBrief={() => {
+          setAiBrief(null);
+          setAiError(null);
+        }}
+        onOpenAiSettings={() => useModalStore.setState({ aiConfigModalOpen: true })}
+      />
 
-              <ToggleGroup
-                type="single"
-                value={sectorSort}
-                onValueChange={(v) => {
-                  if (!v) {
-                    setSectorSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-                  } else {
-                    setSectorSort(v as any);
-                    setSectorSortOrder('desc');
-                  }
-                }}
-                className="bg-black/5 dark:bg-white/10 p-0.5 rounded-md border border-black/5 dark:border-white/5 gap-0 shadow-inner"
-              >
-                <ToggleGroupItem
-                  value="change_pct"
-                  className="h-7 px-2.5 text-xs flex items-center gap-0.5 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-                >
-                  按涨幅
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      lineHeight: 1,
-                      fontSize: '11px',
-                      opacity: sectorSort === 'change_pct' ? 1 : 0.3
-                    }}
-                  >
-                    <span style={{ opacity: sectorSort === 'change_pct' && sectorSortOrder === 'asc' ? 1 : 0.3 }}>
-                      ▲
-                    </span>
-                    <span style={{ opacity: sectorSort === 'change_pct' && sectorSortOrder === 'desc' ? 1 : 0.3 }}>
-                      ▼
-                    </span>
-                  </span>
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="net_inflow"
-                  className="h-7 px-2.5 text-xs flex items-center gap-0.5 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-                >
-                  按资金流入
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      lineHeight: 1,
-                      fontSize: '11px',
-                      opacity: sectorSort === 'net_inflow' ? 1 : 0.3
-                    }}
-                  >
-                    <span style={{ opacity: sectorSort === 'net_inflow' && sectorSortOrder === 'asc' ? 1 : 0.3 }}>
-                      ▲
-                    </span>
-                    <span style={{ opacity: sectorSort === 'net_inflow' && sectorSortOrder === 'desc' ? 1 : 0.3 }}>
-                      ▼
-                    </span>
-                  </span>
-                </ToggleGroupItem>
-              </ToggleGroup>
+      {/* 模块二：资金走向分析（分时/多日 + 五档拆解 + 行业主力攻防 + 南北向） */}
+      <CapitalFlowPanel
+        data={flows}
+        isLoading={flowsLoading}
+        days={flowDays}
+        onDaysChange={setFlowDays}
+        sectorPeriod={flowSectorPeriod}
+        onSectorPeriodChange={setFlowSectorPeriod}
+        onSelectSector={(s) => handleOpenSectorDetail(s)}
+      />
+
+      {/* 模块三：近期热点板块（多周期 + 持仓共振 + 点击穿透关联基金） */}
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Layers className="size-4 text-primary shrink-0" />
+              <h2 className="text-base font-semibold text-foreground">近期热点板块</h2>
+              <span className="hidden sm:inline text-xs text-muted-foreground ml-1">
+                点击卡片穿透关联 ETF / 指数基金
+              </span>
             </div>
+
             <button
               type="button"
-              className="market-section-more"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               onClick={() =>
                 useModalStore.setState({
                   allSectorsModalOpen: true,
-                  allSectorsFilter: sectorFilter,
+                  allSectorsFilter: sectorType,
+                  allSectorsPeriod: sectorPeriod,
                   allSectorsSort: sectorSort,
-                  allSectorsSortOrder: sectorSortOrder
+                  allSectorsSortOrder: sectorOrder,
+                  allSectorsFilterNoise: filterNoise
                 })
               }
             >
-              全部 <ChevronRight size={14} />
+              全部板块
+              <ChevronRight className="size-3.5" />
             </button>
           </div>
 
-          <div className="market-sector-grid">
-            {sectorsLoading
-              ? Array.from({ length: isMobile ? 4 : 10 }).map((_, i) => (
-                  <div key={`skeleton-sector-${i}`} className="market-sector-card glass">
-                    <div className="market-sector-main items-center mt-0.5">
-                      <Skeleton className="h-5 w-16" />
-                      <Skeleton className="h-4 w-12" />
-                    </div>
-                    <div className="market-sector-leader flex items-center mt-1 h-[18px]">
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                  </div>
-                ))
-              : filteredAndSortedSectors?.map((sector: any) => {
-                  const pctStr = sector.change_pct != null ? String(sector.change_pct) : '0.00';
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 类别切换 */}
+            <ToggleGroup
+              type="single"
+              value={sectorType}
+              onValueChange={(v) => v && setSectorType(v as SectorCategory)}
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+            >
+              <ToggleGroupItem
+                value="industry_l1"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                一级行业
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="industry_l2"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                细分行业
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="concept"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                热门概念
+              </ToggleGroupItem>
+            </ToggleGroup>
 
-                  return (
-                    <div key={sector.id || sector.sector_id} className="market-sector-card glass">
-                      <div className="market-sector-main">
-                        <span className="market-sector-name">{sector.sector_name}</span>
-                        {sectorSort === 'change_pct' ? (
-                          <span className={cn('market-sector-pct', getColorClass(pctStr))}>
-                            {formatPercent(pctStr)}
+            {/* 周期切换 */}
+            <ToggleGroup
+              type="single"
+              value={sectorPeriod}
+              onValueChange={(v) => v && setSectorPeriod(v as SectorPeriod)}
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+            >
+              <ToggleGroupItem
+                value="1d"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                今日
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="5d"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                近5日
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="10d"
+                className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+              >
+                近10日
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            {/* 排序切换 */}
+            <ToggleGroup
+              type="single"
+              value={sectorSort}
+              onValueChange={handleSortToggle}
+              className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
+            >
+              {(
+                [
+                  { value: 'hot', label: '综合热度' },
+                  { value: 'change_pct', label: '按涨幅' },
+                  { value: 'net_inflow', label: '按主力流入' }
+                ] as const
+              ).map((opt) => (
+                <ToggleGroupItem
+                  key={opt.value}
+                  value={opt.value}
+                  className="h-7 px-2.5 text-xs flex items-center gap-1 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+                >
+                  <span>{opt.label}</span>
+                  <span className="inline-flex flex-col leading-none text-[8px] opacity-55">
+                    <span
+                      className={cn(sectorSort === opt.value && sectorOrder === 'asc' && 'opacity-100 text-primary')}
+                    >
+                      ▲
+                    </span>
+                    <span
+                      className={cn(sectorSort === opt.value && sectorOrder === 'desc' && 'opacity-100 text-primary')}
+                    >
+                      ▼
+                    </span>
+                  </span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+
+            {sectorType === 'concept' && (
+              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-auto cursor-pointer select-none">
+                <Switch checked={filterNoise} onCheckedChange={setFilterNoise} />
+                <span>过滤伪概念</span>
+              </label>
+            )}
+          </div>
+        </div>
+
+        {/* 板块卡片网格 */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {sectorsLoading
+            ? Array.from({ length: isMobile ? 6 : 15 }).map((_, i) => (
+                <Skeleton key={`hot-sector-sk-${i}`} className="h-[108px] rounded-lg" />
+              ))
+            : sectors.map((sector) => {
+                const m = getSectorPeriodMetrics(sector, sectorPeriod);
+                const heldCount = holdingResonance[sector.code]?.length || 0;
+                const primaryDisplay =
+                  sectorSort === 'net_inflow'
+                    ? { text: formatSignedYi(m.mainNetInflow, 1), colorVal: m.mainNetInflow }
+                    : { text: formatSignedPct(m.changePct), colorVal: m.changePct };
+
+                return (
+                  <button
+                    key={sector.code}
+                    type="button"
+                    onClick={() => handleOpenSectorDetail(sector)}
+                    className="group text-left rounded-lg border border-border bg-background/50 hover:bg-secondary/50 hover:border-primary/35 p-3 flex flex-col justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="text-sm font-semibold text-foreground leading-snug line-clamp-1">
+                          {sector.name}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-sm font-bold tabular-nums shrink-0',
+                            getFinColorClass(primaryDisplay.colorVal)
+                          )}
+                        >
+                          {primaryDisplay.text}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                          <Flame
+                            className={cn(
+                              'size-3',
+                              sector.hotScore >= 75 ? 'text-[var(--danger)]' : 'text-muted-foreground/70'
+                            )}
+                          />
+                          {sector.hotScore}
+                        </span>
+                        {heldCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-primary/12 text-primary tabular-nums">
+                            持有 {heldCount}
                           </span>
-                        ) : (
-                          <span className={cn('market-sector-pct', getColorClass(sector.net_inflow))}>
-                            {sector.net_inflow ? (sector.net_inflow / 100000000).toFixed(2) + '亿' : '--'}
+                        )}
+                        {sectorPeriod === '1d' && sector.limitUpCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-rose-500/12 text-[var(--danger)] tabular-nums">
+                            {sector.limitUpCount} 涨停
                           </span>
                         )}
                       </div>
-                      <div className="market-sector-leader">
-                        {sectorSort === 'change_pct' ? (
-                          <>资金流入: {sector.net_inflow ? (sector.net_inflow / 100000000).toFixed(2) + '亿' : '--'}</>
+                    </div>
+
+                    <div className="space-y-0.5 pt-1.5 border-t border-border/60 text-[11px] text-muted-foreground tabular-nums">
+                      <div className="flex items-center justify-between gap-1">
+                        {sectorSort === 'net_inflow' ? (
+                          <>
+                            <span>涨跌幅</span>
+                            <span className={cn('font-medium', getFinColorClass(m.changePct))}>
+                              {formatSignedPct(m.changePct)}
+                            </span>
+                          </>
                         ) : (
                           <>
-                            涨跌幅: <span className={getColorClass(pctStr)}>{formatPercent(pctStr)}</span>
+                            <span>主力流入</span>
+                            <span className={cn('font-medium', getFinColorClass(m.mainNetInflow))}>
+                              {formatSignedYi(m.mainNetInflow, 1)}
+                            </span>
                           </>
                         )}
                       </div>
+                      {sector.leaderStock && (
+                        <div className="flex items-center justify-between gap-1 truncate">
+                          <span className="truncate">领涨 {sector.leaderStock.name}</span>
+                          <span className={cn('shrink-0', getFinColorClass(sector.leaderStock.changePct))}>
+                            {formatSignedPct(sector.leaderStock.changePct, 1)}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-          </div>
-        </div>
-      )}
-
-      {/* 榜单栏 */}
-      <div className="market-ranking-section glass" id="market-ranking-section">
-        <div className="market-ranking-tabs" style={{ padding: '8px 12px' }}>
-          <div className="tabs-container">
-            <div className="tabs-scroll-area">
-              <div className="tabs">
-                <button
-                  type="button"
-                  key="increase"
-                  className={cn('tab', activeTab === 'increase' && 'active')}
-                  onClick={() => {
-                    setActiveTab('increase');
-                    setPageIndex(1);
-                  }}
-                >
-                  估值涨幅
-                </button>
-                <button
-                  type="button"
-                  key="decrease"
-                  className={cn('tab', activeTab === 'decrease' && 'active')}
-                  onClick={() => {
-                    setActiveTab('decrease');
-                    setPageIndex(1);
-                  }}
-                >
-                  估值跌幅
-                </button>
-                <button
-                  type="button"
-                  key="hot"
-                  className={cn('tab', activeTab === 'hot' && 'active')}
-                  onClick={() => {
-                    setActiveTab('hot');
-                    setPageIndex(1);
-                  }}
-                >
-                  成交热度
-                </button>
-                <button
-                  type="button"
-                  key="actual"
-                  className={cn('tab', activeTab === 'actual' && 'active')}
-                  onClick={() => {
-                    setActiveTab('actual');
-                    setPageIndex(1);
-                  }}
-                >
-                  实际涨幅
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="pc-fund-table" style={{ width: '100%', overflow: 'hidden' }}>
-          <style>{`
-                .market-ranking-table-row {
-                  display: flex !important;
-                  width: 100%;
-                  gap: 0 !important;
-                  padding: 12px 16px !important;
-                  --row-bg: var(--bg);
-                  background-color: var(--row-bg) !important;
-                  transition: background-color 0.15s ease;
-                  cursor: default;
-                  border-bottom: none !important;
-                }
-                @media (min-width: 640px) {
-                  .market-ranking-table-row:hover,
-                  .market-ranking-table-row.row-even:hover {
-                    --row-bg: var(--table-row-hover-bg);
-                    background-color: var(--table-row-hover-bg) !important;
-                  }
-                }
-                .market-ranking-table-row:nth-child(even),
-                .market-ranking-table-row.row-even {
-                  background-color: var(--table-row-alt-bg) !important;
-                }
-                .market-ranking-table-header {
-                  display: flex !important;
-                  width: 100%;
-                  gap: 0 !important;
-                  padding: 12px 16px !important;
-                  background: rgba(255, 255, 255, 0.05);
-                  border-bottom: 1px solid var(--border);
-                }
-                [data-theme="light"] .market-ranking-table-header {
-                  background: rgba(0, 0, 0, 0.04) !important;
-                }
-              `}</style>
-
-          {rankingTable.getHeaderGroups().map((hg) => (
-            <div key={hg.id} className="table-header-row market-ranking-table-header">
-              {hg.headers.map((header) => {
-                const meta = header.column.columnDef.meta as { align?: string; flex?: number } | undefined;
-                const align = meta?.align || 'text-center';
-                const flex = meta?.flex || 1;
-                const isRight = align === 'text-right';
-
-                return (
-                  <div
-                    key={header.id}
-                    className={`table-header-cell ${align}`}
-                    style={{
-                      flex,
-                      padding: '0 8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: isRight ? 'flex-end' : 'flex-start'
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        letterSpacing: '0.5px'
-                      }}
-                    >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                    </div>
-                  </div>
+                  </button>
                 );
               })}
+        </div>
+      </section>
+
+      {/* 模块四：涨停潮主线聚焦（点击即刻查看关联可买基金 / ETF） */}
+      {topLimitUpSectors.length > 0 && (
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="size-4 text-[var(--danger)] shrink-0" />
+              <h2 className="text-base font-semibold text-foreground">今日涨停潮主线</h2>
+              <span className="text-xs text-muted-foreground">按涨停个股所属行业聚合，点击查看关联主题基金</span>
             </div>
-          ))}
-
-          <div className="market-ranking-list">
-            {rankingLoading ? (
-              Array.from({ length: 10 }).map((_, index) => (
-                <div
-                  key={`skeleton-ranking-${index}`}
-                  className={`table-row market-ranking-table-row ${index % 2 === 1 ? 'row-even' : ''}`}
-                >
-                  <div
-                    className="table-cell text-left"
-                    style={{ flex: 2, padding: '0 8px', display: 'flex', alignItems: 'center' }}
-                  >
-                    <div className="w-full">
-                      <div className="flex items-center gap-1.5 mb-1.5 mt-0.5">
-                        <Skeleton className="size-4 rounded-full flex-shrink-0" />
-                        <Skeleton className="h-[18px] w-28 sm:w-40" />
-                      </div>
-                      <div className="flex items-center gap-2 pl-5">
-                        <Skeleton className="h-3 w-12" />
-                        <Skeleton className="h-[14px] w-8" />
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className="table-cell text-right"
-                    style={{
-                      flex: 1,
-                      padding: '0 8px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-end',
-                      justifyContent: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <Skeleton className="h-[18px] w-14 sm:w-16" />
-                    <Skeleton className="h-3 w-10 sm:w-12" />
-                  </div>
-                  <div
-                    className="table-cell text-right"
-                    style={{
-                      flex: 1,
-                      padding: '0 8px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-end',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Skeleton className="h-[18px] w-14 sm:w-16" />
-                  </div>
-                </div>
-              ))
-            ) : rankingTable.getRowModel().rows.length > 0 ? (
-              rankingTable.getRowModel().rows.map((row, index) => (
-                <div key={row.id} className={`table-row market-ranking-table-row ${index % 2 === 1 ? 'row-even' : ''}`}>
-                  {row.getVisibleCells().map((cell) => {
-                    const meta = cell.column.columnDef.meta as { align?: string; flex?: number } | undefined;
-                    const align = meta?.align || 'text-center';
-                    const flex = meta?.flex || 1;
-                    const isRight = align === 'text-right';
-
-                    return (
-                      <div
-                        key={cell.id}
-                        className={`table-cell ${align}`}
-                        style={{
-                          flex,
-                          padding: '0 8px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: isRight ? 'flex-end' : 'flex-start'
-                        }}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))
-            ) : (
-              <div className="py-8 text-center text-sm opacity-50">暂无数据</div>
+            {overview?.limitStats && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                共 <strong className="text-[var(--danger)]">{overview.limitStats.limitUpCount}</strong> 家涨停 · 最高{' '}
+                <strong className="text-foreground">{overview.limitStats.maxConsecutiveBoards}</strong> 连板
+              </span>
             )}
           </div>
 
-          <div className="py-5 flex justify-end border-t border-[var(--border)] pr-4">
-            <Pagination className="justify-end w-auto mx-0">
-              <PaginationContent>
-                {[1, 2, 3, 4, 5].map((p) => (
-                  <PaginationItem key={p}>
-                    <PaginationLink
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (pageIndex !== p) {
-                          setPageIndex(p);
-                          setTimeout(() => {
-                            const el = document.getElementById('market-ranking-section');
-                            if (el) {
-                              const navbar = document.querySelector('.navbar');
-                              const navHeight = navbar ? navbar.getBoundingClientRect().height : 68;
-
-                              const indexAccordion = document.querySelector('.market-index-accordion-root');
-                              const indexHeight = indexAccordion ? indexAccordion.getBoundingClientRect().height : 0;
-
-                              const offset = navHeight + indexHeight + 16;
-                              const y = el.getBoundingClientRect().top + window.scrollY - offset;
-                              window.scrollTo({ top: y, behavior: 'smooth' });
-                            }
-                          }, 10);
-                        }
-                      }}
-                      isActive={pageIndex === p}
-                    >
-                      {p}
-                    </PaginationLink>
-                  </PaginationItem>
-                ))}
-              </PaginationContent>
-            </Pagination>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {topLimitUpSectors.map((bucket) => (
+              <button
+                key={bucket.name}
+                type="button"
+                onClick={() => handleOpenSectorDetail({ name: bucket.name })}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/50 hover:bg-secondary/60 hover:border-primary/35 px-3 py-2.5 transition-colors cursor-pointer"
+              >
+                <span className="text-xs sm:text-sm font-medium text-foreground truncate">{bucket.name}</span>
+                <span className="px-1.5 py-0.5 rounded-xs text-xs font-bold bg-rose-500/12 text-[var(--danger)] tabular-nums shrink-0">
+                  {bucket.count} 板
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
-      </div>
-
-      {(() => {
-        const mappedFund = detailFund
-          ? {
-              code: detailFund.bzdm,
-              name: detailFund.jjjc,
-              dwjz: detailFund.dwjz === '---' || !detailFund.dwjz ? null : detailFund.dwjz,
-              gsz: detailFund.gsz === '---' || !detailFund.gsz ? null : detailFund.gsz,
-              gszzl: !isNaN(parseFloat(detailFund.gszzl)) ? parseFloat(detailFund.gszzl) : null,
-              gztime: detailFund.gztime || null,
-              jzrq: detailFund.gxrq || detailFund.jzrq || null,
-              zzl: !isNaN(parseFloat(detailFund.jzzzl)) ? parseFloat(detailFund.jzzzl) : null,
-              fundExtraData: detailFundExtra
-            }
-          : null;
-
-        const detailCardProps = mappedFund && getFundCardProps ? getFundCardProps({ rawFund: mappedFund }) : null;
-
-        return (
-          detailFund &&
-          detailCardProps &&
-          (isMobile ? (
-            <MobileFundCardDrawer
-              open={Boolean(detailFund)}
-              onOpenChange={(open) => !open && setDetailFund(null)}
-              getFundCardProps={() => detailCardProps}
-              cardSheetRow={mappedFund}
-            />
-          ) : (
-            <FundDetailDialog
-              cardDialogRow={mappedFund}
-              getFundCardProps={() => detailCardProps}
-              setCardDialogRow={(row) => setDetailFund(row)}
-            />
-          ))
-        );
-      })()}
+        </section>
+      )}
     </div>
   );
 }

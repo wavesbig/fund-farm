@@ -121,6 +121,14 @@ export interface SuccessModalState {
   [key: string]: any;
 }
 
+export interface SectorDetailModalState {
+  open: boolean;
+  code?: string;
+  name?: string;
+  type?: 'industry_l1' | 'industry_l2' | 'concept';
+  initialSector?: any;
+}
+
 export interface ScanProgressState {
   stage?: string;
   current?: number;
@@ -167,7 +175,14 @@ const DEFAULTS = {
     payload: null,
     isPartial: false
   } as DeviceConflictModalState,
-  successModal: { open: false, message: '' } as SuccessModalState
+  successModal: { open: false, message: '' } as SuccessModalState,
+  sectorDetailModal: {
+    open: false,
+    code: undefined,
+    name: undefined,
+    type: undefined,
+    initialSector: null
+  } as SectorDetailModalState
 };
 
 const getClosedModalState = () => ({
@@ -186,6 +201,7 @@ const getClosedModalState = () => ({
   portfolioEarningsScoped: false,
   sortSettingOpen: false,
   allSectorsModalOpen: false,
+  sectorDetailModal: { ...DEFAULTS.sectorDetailModal },
   groupModalOpen: false,
   groupManageOpen: false,
   addFundToGroupOpen: false,
@@ -237,8 +253,11 @@ export interface ModalStoreState {
   sortSettingOpen: boolean;
   allSectorsModalOpen: boolean;
   allSectorsFilter: string;
+  allSectorsPeriod: '1d' | '5d' | '10d';
   allSectorsSort: string;
   allSectorsSortOrder: 'desc' | 'asc';
+  allSectorsFilterNoise: boolean;
+  sectorDetailModal: SectorDetailModalState;
 
   groupModalOpen: boolean;
   groupManageOpen: boolean;
@@ -303,9 +322,12 @@ export const useModalStore = create<ModalStoreState>((set, get) => ({
   portfolioEarningsScoped: false,
   sortSettingOpen: false,
   allSectorsModalOpen: false,
-  allSectorsFilter: 'industry',
-  allSectorsSort: 'change_pct',
+  allSectorsFilter: 'industry_l1',
+  allSectorsPeriod: '1d',
+  allSectorsSort: 'hot',
   allSectorsSortOrder: 'desc',
+  allSectorsFilterNoise: true,
+  sectorDetailModal: { ...DEFAULTS.sectorDetailModal },
 
   // ---- Group modals ----
   groupModalOpen: false,

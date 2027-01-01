@@ -3,248 +3,320 @@
 import * as React from 'react';
 import { useState, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { isObject } from 'lodash';
+import { Flame, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useModalStore, useStorageStore } from '../stores';
+import { fetchHotSectorsClient } from '../lib/market/client';
+import * as qk from '../lib/query-keys';
+import type { HotSectorItem, SectorCategory, SectorPeriod, SectorSortKey } from '../lib/market/types';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from '@/components/ui/drawer';
-import { useModalStore } from '../stores';
+import { formatSignedPct, formatSignedYi, getFinColorClass, getSectorPeriodMetrics } from './market/formatters';
 
 export interface AllSectorsModalProps {
   onClose: () => void;
 }
 
-interface SectorRecord {
-  id?: string;
-  sector_id?: string;
-  sector_name?: string;
-  sector_type?: string;
-  change_pct?: number | string;
-  net_inflow?: number;
-  [key: string]: any;
+function normalizeInitialType(val: string | undefined): SectorCategory {
+  if (val === 'industry_l2' || val === 'concept') return val;
+  return 'industry_l1';
+}
+
+function normalizeInitialSort(val: string | undefined): SectorSortKey {
+  if (val === 'change_pct' || val === 'net_inflow' || val === 'net_ratio') return val;
+  return 'hot';
 }
 
 export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
   const isMobile = useIsMobile();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const initialFilter = useModalStore((s) => s.allSectorsFilter) || 'industry';
-  const initialSort = useModalStore((s) => s.allSectorsSort) || 'change_pct';
+  const initialFilter = normalizeInitialType(useModalStore((s) => s.allSectorsFilter));
+  const initialPeriod = (useModalStore((s) => s.allSectorsPeriod) || '1d') as SectorPeriod;
+  const initialSort = normalizeInitialSort(useModalStore((s) => s.allSectorsSort));
   const initialSortOrder = useModalStore((s) => s.allSectorsSortOrder) || 'desc';
+  const initialFilterNoise = useModalStore((s) => s.allSectorsFilterNoise);
 
-  const [sectorFilter, setSectorFilter] = useState<string>(initialFilter);
-  const [sectorSort, setSectorSort] = useState<string>(initialSort);
+  const [sectorType, setSectorType] = useState<SectorCategory>(initialFilter);
+  const [period, setPeriod] = useState<SectorPeriod>(initialPeriod);
+  const [sectorSort, setSectorSort] = useState<SectorSortKey>(initialSort);
   const [sectorSortOrder, setSectorSortOrder] = useState<'desc' | 'asc'>(initialSortOrder);
+  const [filterNoise, setFilterNoise] = useState<boolean>(initialFilterNoise !== false);
+  const [keyword, setKeyword] = useState('');
+
+  const holdings = useStorageStore((s) => s.holdings);
+  const holdingCodes = useMemo(() => {
+    if (!isObject(holdings)) return [];
+    return Object.entries(holdings as Record<string, any>)
+      .filter(([, h]) => Number(h?.share) > 0)
+      .map(([code]) => code)
+      .sort();
+  }, [holdings]);
+  const holdingSignature = holdingCodes.join(',');
+
+  const { data, isLoading } = useQuery({
+    queryKey: [
+      ...qk.marketHotSectors(sectorType, period, sectorSort, sectorSortOrder, filterNoise, holdingSignature),
+      'all'
+    ],
+    queryFn: () =>
+      fetchHotSectorsClient({
+        type: sectorType,
+        period,
+        sort: sectorSort,
+        order: sectorSortOrder,
+        filterNoise,
+        limit: 260,
+        holdingCodes
+      }),
+    staleTime: 45 * 1000
+  });
 
   const handleSortChange = (key: string) => {
-    if (!key || sectorSort === key) {
+    if (!key) {
+      setSectorSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else if (sectorSort === key) {
       setSectorSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     } else {
-      setSectorSort(key);
+      setSectorSort(key as SectorSortKey);
       setSectorSortOrder('desc');
     }
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleFilterChange = (v: string) => {
+  const handleTypeChange = (v: string) => {
     if (v) {
-      setSectorFilter(v);
+      setSectorType(v as SectorCategory);
       scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const { data: sectorEstimates } = useQuery<SectorRecord[]>({
-    queryKey: ['hotSectors'],
-    queryFn: async () => [],
-    staleTime: 120000
-  });
-
-  const filteredAndSortedSectors = useMemo(() => {
-    if (!sectorEstimates) return [];
-
-    let result = sectorEstimates;
-    if (sectorFilter !== 'all') {
-      result = result.filter((s) => s.sector_type === sectorFilter);
+  const handlePeriodChange = (v: string) => {
+    if (v) {
+      setPeriod(v as SectorPeriod);
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
 
-    result = [...result].sort((a, b) => {
-      const valA = Number(a[sectorSort]) || 0;
-      const valB = Number(b[sectorSort]) || 0;
-      return sectorSortOrder === 'desc' ? valB - valA : valA - valB;
+  const filteredSectors = useMemo(() => {
+    const items = data?.items || [];
+    const q = keyword.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        (s.leaderStock?.name && s.leaderStock.name.toLowerCase().includes(q))
+    );
+  }, [data?.items, keyword]);
+
+  const holdingResonance = data?.holdingResonance || {};
+
+  const openSectorDetail = (sector: HotSectorItem) => {
+    useModalStore.setState({
+      sectorDetailModal: {
+        open: true,
+        code: sector.code,
+        name: sector.name,
+        type: sector.type,
+        initialSector: sector
+      }
     });
-
-    return result;
-  }, [sectorEstimates, sectorFilter, sectorSort, sectorSortOrder]);
-
-  const formatPercent = (val: any) => {
-    if (val === undefined || val === null || val === '---' || val === '') return '--';
-    const num = parseFloat(val);
-    if (!Number.isFinite(num)) return '0.00%';
-    return `${num > 0 ? '+' : ''}${num.toFixed(2)}%`;
   };
 
-  const getColorClass = (val: any) => {
-    const num = parseFloat(val);
-    if (!Number.isFinite(num) || num === 0) return 'text-foreground';
-    return num > 0 ? 'text-[var(--danger)]' : 'text-[var(--success)]';
-  };
+  const renderSortArrows = (key: SectorSortKey) => (
+    <span className="inline-flex flex-col leading-none text-[8px] opacity-60">
+      <span className={cn(sectorSort === key && sectorSortOrder === 'asc' && 'opacity-100 font-bold text-primary')}>
+        ▲
+      </span>
+      <span className={cn(sectorSort === key && sectorSortOrder === 'desc' && 'opacity-100 font-bold text-primary')}>
+        ▼
+      </span>
+    </span>
+  );
 
   const Content = (
-    <div className="flex flex-col h-[60vh] sm:h-[70vh]">
-      <div className="flex flex-col gap-3 p-4 border-b border-[var(--border)] shrink-0">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium shrink-0 text-foreground">板块类别</span>
+    <div className="flex flex-col h-[68vh] sm:h-[74vh]">
+      <div className="flex flex-col gap-2.5 p-4 border-b border-border shrink-0 bg-background/40">
+        <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
-            value={sectorFilter}
-            onValueChange={handleFilterChange}
-            className="bg-black/5 dark:bg-white/10 p-0.5 rounded-md border border-black/5 dark:border-white/5 gap-0 shadow-inner overflow-x-auto no-scrollbar"
+            value={sectorType}
+            onValueChange={handleTypeChange}
+            className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
           >
             <ToggleGroupItem
-              value="industry"
-              className="h-6 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer whitespace-nowrap"
+              value="industry_l1"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
-              行业
+              一级行业
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="industry_l2"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+            >
+              细分行业
             </ToggleGroupItem>
             <ToggleGroupItem
               value="concept"
-              className="h-6 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
-              概念
+              热门概念
             </ToggleGroupItem>
           </ToggleGroup>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium shrink-0 text-foreground">排序类别</span>
           <ToggleGroup
             type="single"
-            value={sectorSort}
-            onValueChange={handleSortChange}
-            className="bg-black/5 dark:bg-white/10 p-0.5 rounded-md border border-black/5 dark:border-white/5 gap-0 shadow-inner overflow-x-auto no-scrollbar"
+            value={period}
+            onValueChange={handlePeriodChange}
+            className="bg-secondary/70 p-0.5 rounded-md border border-border/60 gap-0"
           >
             <ToggleGroupItem
-              value="change_pct"
-              className="h-6 px-2.5 text-xs flex items-center gap-1 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer whitespace-nowrap"
+              value="1d"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
-              <span>按涨幅</span>
-              <span className="inline-flex flex-col leading-none text-[8px] scale-80 origin-center opacity-60">
-                <span
-                  className={cn(sectorSort === 'change_pct' && sectorSortOrder === 'asc' && 'opacity-100 font-bold')}
-                >
-                  ▲
-                </span>
-                <span
-                  className={cn(sectorSort === 'change_pct' && sectorSortOrder === 'desc' && 'opacity-100 font-bold')}
-                >
-                  ▼
-                </span>
-              </span>
+              今日
             </ToggleGroupItem>
             <ToggleGroupItem
-              value="net_inflow"
-              className="h-6 px-2.5 text-xs flex items-center gap-1 rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer whitespace-nowrap"
+              value="5d"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
             >
-              <span>按资金流入</span>
-              <span className="inline-flex flex-col leading-none text-[8px] scale-80 origin-center opacity-60">
-                <span
-                  className={cn(sectorSort === 'net_inflow' && sectorSortOrder === 'asc' && 'opacity-100 font-bold')}
-                >
-                  ▲
-                </span>
-                <span
-                  className={cn(sectorSort === 'net_inflow' && sectorSortOrder === 'desc' && 'opacity-100 font-bold')}
-                >
-                  ▼
-                </span>
-              </span>
+              近5日
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="10d"
+              className="h-7 px-2.5 text-xs rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs cursor-pointer"
+            >
+              近10日
             </ToggleGroupItem>
           </ToggleGroup>
+
+          {sectorType === 'concept' && (
+            <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground ml-auto cursor-pointer select-none">
+              <Switch checked={filterNoise} onCheckedChange={setFilterNoise} />
+              <span>隐藏伪概念</span>
+            </label>
+          )}
+        </div>
+
+        <div className="relative">
+          <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="搜索板块名称、代码或领涨股..."
+            className="pl-8 h-9 text-[16PX] bg-card"
+          />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-0 scrollbar-y-styled" ref={scrollRef}>
-        {filteredAndSortedSectors.length === 0 ? (
-          <div className="py-8 text-center text-muted-foreground text-sm">暂无数据</div>
+      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-3 scrollbar-y-styled" ref={scrollRef}>
+        {isLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <Skeleton key={`all-sector-sk-${i}`} className="h-11 w-full rounded-lg" />
+            ))}
+          </div>
+        ) : filteredSectors.length === 0 ? (
+          <div className="py-10 text-center text-muted-foreground text-sm">暂无匹配的板块数据</div>
         ) : (
-          <div className="fund-history-table-wrapper border border-border rounded-xl bg-card mt-4 overflow-hidden">
+          <div className="border border-border rounded-xl bg-card overflow-hidden">
             <Table className="text-xs text-foreground">
               <TableHeader>
                 <TableRow className="border-b border-border bg-secondary/40">
-                  <TableHead className="py-2.5 px-3 font-semibold text-left text-muted-foreground sticky top-0 bg-background/80 backdrop-blur-xs z-1">
-                    板块名称
+                  <TableHead className="py-2.5 px-3 font-semibold text-left text-muted-foreground sticky top-0 bg-card z-1">
+                    板块 / 领涨股
                   </TableHead>
                   <TableHead
-                    className="py-2.5 px-3 font-semibold text-right text-muted-foreground sticky top-0 bg-background/80 backdrop-blur-xs z-1 cursor-pointer select-none"
+                    className="py-2.5 px-2.5 font-semibold text-right text-muted-foreground sticky top-0 bg-card z-1 cursor-pointer select-none"
+                    onClick={() => handleSortChange('hot')}
+                  >
+                    <div className="inline-flex items-center gap-1">
+                      <span>热度</span>
+                      {renderSortArrows('hot')}
+                    </div>
+                  </TableHead>
+                  <TableHead
+                    className="py-2.5 px-2.5 font-semibold text-right text-muted-foreground sticky top-0 bg-card z-1 cursor-pointer select-none"
                     onClick={() => handleSortChange('change_pct')}
                   >
                     <div className="inline-flex items-center gap-1">
                       <span>涨跌幅</span>
-                      <span className="inline-flex flex-col leading-none text-[8px] opacity-60">
-                        <span
-                          className={cn(
-                            sectorSort === 'change_pct' && sectorSortOrder === 'asc' && 'opacity-100 font-bold'
-                          )}
-                        >
-                          ▲
-                        </span>
-                        <span
-                          className={cn(
-                            sectorSort === 'change_pct' && sectorSortOrder === 'desc' && 'opacity-100 font-bold'
-                          )}
-                        >
-                          ▼
-                        </span>
-                      </span>
+                      {renderSortArrows('change_pct')}
                     </div>
                   </TableHead>
                   <TableHead
-                    className="py-2.5 px-3 font-semibold text-right text-muted-foreground sticky top-0 bg-background/80 backdrop-blur-xs z-1 cursor-pointer select-none"
+                    className="py-2.5 px-3 font-semibold text-right text-muted-foreground sticky top-0 bg-card z-1 cursor-pointer select-none"
                     onClick={() => handleSortChange('net_inflow')}
                   >
                     <div className="inline-flex items-center gap-1">
-                      <span>资金流入</span>
-                      <span className="inline-flex flex-col leading-none text-[8px] opacity-60">
-                        <span
-                          className={cn(
-                            sectorSort === 'net_inflow' && sectorSortOrder === 'asc' && 'opacity-100 font-bold'
-                          )}
-                        >
-                          ▲
-                        </span>
-                        <span
-                          className={cn(
-                            sectorSort === 'net_inflow' && sectorSortOrder === 'desc' && 'opacity-100 font-bold'
-                          )}
-                        >
-                          ▼
-                        </span>
-                      </span>
+                      <span>主力净流入</span>
+                      {renderSortArrows('net_inflow')}
                     </div>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredAndSortedSectors.map((sector) => {
-                  const pctStr = sector.change_pct != null ? String(sector.change_pct) : '0.00';
-
+                {filteredSectors.map((sector) => {
+                  const m = getSectorPeriodMetrics(sector, period);
+                  const heldCount = holdingResonance[sector.code]?.length || 0;
                   return (
                     <TableRow
-                      key={sector.id || sector.sector_id}
-                      className="border-b border-border last:border-0 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                      key={sector.code}
+                      onClick={() => openSectorDetail(sector)}
+                      className="border-b border-border last:border-0 hover:bg-secondary/50 transition-colors cursor-pointer"
                     >
-                      <TableCell className="py-2 px-3 font-medium truncate max-w-[150px] sm:max-w-none text-foreground">
-                        {sector.sector_name}
+                      <TableCell className="py-2.5 px-3">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-medium text-foreground">{sector.name}</span>
+                          {heldCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-semibold bg-primary/12 text-primary tabular-nums">
+                              持{heldCount}
+                            </span>
+                          )}
+                          {period === '1d' && sector.limitUpCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-xs text-[10px] font-medium bg-rose-500/12 text-[var(--danger)] tabular-nums">
+                              {sector.limitUpCount}板
+                            </span>
+                          )}
+                        </div>
+                        {sector.leaderStock && (
+                          <div className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                            领涨 {sector.leaderStock.name}{' '}
+                            <span className={getFinColorClass(sector.leaderStock.changePct)}>
+                              {formatSignedPct(sector.leaderStock.changePct)}
+                            </span>
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2.5 px-2.5 text-right tabular-nums">
+                        <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
+                          {sector.hotScore >= 75 && <Flame className="size-3 text-[var(--danger)]" />}
+                          {sector.hotScore}
+                        </span>
                       </TableCell>
                       <TableCell
-                        className={cn('py-2 px-3 text-right font-semibold tabular-nums', getColorClass(pctStr))}
+                        className={cn(
+                          'py-2.5 px-2.5 text-right font-semibold tabular-nums',
+                          getFinColorClass(m.changePct)
+                        )}
                       >
-                        {formatPercent(pctStr)}
+                        {formatSignedPct(m.changePct)}
                       </TableCell>
-                      <TableCell className={cn('py-2 px-3 text-right tabular-nums', getColorClass(sector.net_inflow))}>
-                        {sector.net_inflow ? (sector.net_inflow / 100000000).toFixed(2) + '亿' : '--'}
+                      <TableCell className="py-2.5 px-3 text-right tabular-nums">
+                        <div className={cn('font-semibold', getFinColorClass(m.mainNetInflow))}>
+                          {formatSignedYi(m.mainNetInflow, 1)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          占比 {formatSignedPct(m.mainNetRatio, 1)}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -260,10 +332,10 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
   if (isMobile) {
     return (
       <Drawer open={true} onOpenChange={(v) => !v && onClose()}>
-        <DrawerContent className="max-h-[90vh]">
-          <DrawerHeader className="shrink-0 flex flex-row items-center justify-between gap-2 space-y-0 px-4 pb-3 pt-3 text-left border-b border-[var(--border)]">
-            <DrawerTitle className="text-base font-semibold text-foreground">全部板块</DrawerTitle>
-            <DrawerClose className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-foreground transition-colors">
+        <DrawerContent className="max-h-[92vh]">
+          <DrawerHeader className="shrink-0 flex flex-row items-center justify-between gap-2 space-y-0 px-4 pb-3 pt-3 text-left border-b border-border">
+            <DrawerTitle className="text-base font-semibold text-foreground">全部板块（点击查看关联基金）</DrawerTitle>
+            <DrawerClose className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
               <X className="w-4 h-4" />
             </DrawerClose>
           </DrawerHeader>
@@ -275,9 +347,11 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
 
   return (
     <Dialog open={true} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-[600px] p-0 overflow-hidden">
-        <DialogHeader className="shrink-0 flex flex-row items-center justify-between gap-2 space-y-0 px-6 pb-4 pt-5 text-left border-b border-[var(--border)]">
-          <DialogTitle className="text-base font-semibold text-foreground">全部板块</DialogTitle>
+      <DialogContent className="sm:max-w-[740px] p-0 overflow-hidden">
+        <DialogHeader className="shrink-0 flex flex-row items-center justify-between gap-2 space-y-0 px-6 pb-4 pt-5 text-left border-b border-border">
+          <DialogTitle className="text-base font-semibold text-foreground">
+            全部板块 · 多周期排行（点击穿透关联基金）
+          </DialogTitle>
         </DialogHeader>
         {Content}
       </DialogContent>

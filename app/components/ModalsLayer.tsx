@@ -22,6 +22,7 @@ const ScanPickModal = dynamic(() => import('./ScanPickModal'), { ssr: false });
 const ScanProgressModal = dynamic(() => import('./ScanProgressModal'), { ssr: false });
 const AddHistoryModal = dynamic(() => import('./AddHistoryModal'), { ssr: false });
 const AllSectorsModal = dynamic(() => import('./AllSectorsModal'), { ssr: false });
+const SectorDetailModal = dynamic(() => import('./market/SectorDetailModal'), { ssr: false });
 const DividendMethodModal = dynamic(() => import('./DividendMethodModal'), { ssr: false });
 const AiConfigModal = dynamic(() => import('./AiConfigModal'), { ssr: false });
 const StarGuideModal = dynamic(() => import('./StarGuideModal'), { ssr: false });
@@ -94,6 +95,7 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
   const portfolioEarningsScoped = useModalStore((s) => s.portfolioEarningsScoped);
   const sortSettingOpen = useModalStore((s) => s.sortSettingOpen);
   const allSectorsModalOpen = useModalStore((s) => s.allSectorsModalOpen);
+  const sectorDetailModal = useModalStore((s) => s.sectorDetailModal);
   const aiConfigModalOpen = useModalStore((s) => s.aiConfigModalOpen);
   const groupModalOpen = useModalStore((s) => s.groupModalOpen);
   const groupManageOpen = useModalStore((s) => s.groupManageOpen);
@@ -162,6 +164,7 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
   const setSortSettingOpen = (v: any) => _ms({ sortSettingOpen: isFunction(v) ? v(_gs().sortSettingOpen) : v });
   const setAllSectorsModalOpen = (v: any) =>
     _ms({ allSectorsModalOpen: isFunction(v) ? v(_gs().allSectorsModalOpen) : v });
+  const setSectorDetailModal = (v: any) => _ms({ sectorDetailModal: isFunction(v) ? v(_gs().sectorDetailModal) : v });
   const setAiConfigModalOpen = (v: any) => _ms({ aiConfigModalOpen: isFunction(v) ? v(_gs().aiConfigModalOpen) : v });
   const setGroupModalOpen = (v: any) => _ms({ groupModalOpen: isFunction(v) ? v(_gs().groupModalOpen) : v });
   const setGroupManageOpen = (v: any) => _ms({ groupManageOpen: isFunction(v) ? v(_gs().groupManageOpen) : v });
@@ -333,6 +336,28 @@ function ModalsLayerContent({ callbacksRef }: ModalsLayerProps) {
       {/* ===== Modal: 全部板块 ===== */}
       <AnimatePresence>
         {allSectorsModalOpen && <AllSectorsModal onClose={() => setAllSectorsModalOpen(false)} />}
+      </AnimatePresence>
+
+      {/* ===== Modal: 板块详情与关联基金 ===== */}
+      <AnimatePresence>
+        {sectorDetailModal.open && (
+          <SectorDetailModal
+            code={sectorDetailModal.code}
+            name={sectorDetailModal.name}
+            type={sectorDetailModal.type}
+            initialSector={sectorDetailModal.initialSector}
+            onAddFund={cb.current.onAddFund}
+            onClose={() =>
+              setSectorDetailModal({
+                open: false,
+                code: undefined,
+                name: undefined,
+                type: undefined,
+                initialSector: null
+              })
+            }
+          />
+        )}
       </AnimatePresence>
 
       {/* ===== Modal: 添加基金到分组 ===== */}
