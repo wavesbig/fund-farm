@@ -26,7 +26,6 @@ import { saveSqliteKey } from '../lib/sqliteClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
@@ -57,123 +56,55 @@ export interface AiConfigSectionProps {
 export interface ProviderPreset {
   id: string;
   name: string;
-  badge: string;
+  tag?: string;
   baseURL: string;
   model: string;
-  latencyHint: string;
   icon: React.ElementType;
-  theme: {
-    activeBorder: string;
-    activeBg: string;
-    activeText: string;
-    activeRing: string;
-    badgeStyle: string;
-    hoverBorder: string;
-  };
 }
 
 const PRESETS: ProviderPreset[] = [
   {
     id: 'deepseek',
-    name: 'DeepSeek 官方',
-    badge: '推荐',
+    name: 'DeepSeek',
+    tag: '推荐',
     baseURL: 'https://api.deepseek.com/v1',
     model: 'deepseek-chat',
-    latencyHint: '极速',
-    icon: Sparkles,
-    theme: {
-      activeBorder: 'border-primary',
-      activeBg: 'bg-primary/12',
-      activeText: 'text-primary',
-      activeRing: 'ring-1 ring-primary/30',
-      badgeStyle: 'bg-primary/15 text-primary border-primary/30',
-      hoverBorder: 'hover:border-primary/40'
-    }
+    icon: Sparkles
   },
   {
     id: 'siliconflow',
     name: '硅基流动',
-    badge: '国内免翻',
     baseURL: 'https://api.siliconflow.cn/v1',
     model: 'deepseek-ai/DeepSeek-V3',
-    latencyHint: '低延迟',
-    icon: Cpu,
-    theme: {
-      activeBorder: 'border-indigo-500',
-      activeBg: 'bg-indigo-500/12',
-      activeText: 'text-indigo-500 dark:text-indigo-400',
-      activeRing: 'ring-1 ring-indigo-500/30',
-      badgeStyle: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
-      hoverBorder: 'hover:border-indigo-500/40'
-    }
+    icon: Cpu
   },
   {
     id: 'dashscope',
     name: '通义千问',
-    badge: '阿里百炼',
     baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     model: 'qwen-plus',
-    latencyHint: '高可用',
-    icon: Globe,
-    theme: {
-      activeBorder: 'border-amber-500',
-      activeBg: 'bg-amber-500/12',
-      activeText: 'text-amber-500 dark:text-amber-400',
-      activeRing: 'ring-1 ring-amber-500/30',
-      badgeStyle: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
-      hoverBorder: 'hover:border-amber-500/40'
-    }
+    icon: Globe
   },
   {
     id: 'openai',
-    name: 'OpenAI 官方',
-    badge: '原厂',
+    name: 'OpenAI',
     baseURL: 'https://api.openai.com/v1',
     model: 'gpt-4o-mini',
-    latencyHint: '国际',
-    icon: Bot,
-    theme: {
-      activeBorder: 'border-emerald-500',
-      activeBg: 'bg-emerald-500/12',
-      activeText: 'text-emerald-500 dark:text-emerald-400',
-      activeRing: 'ring-1 ring-emerald-500/30',
-      badgeStyle: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
-      hoverBorder: 'hover:border-emerald-500/40'
-    }
+    icon: Bot
   },
   {
     id: 'ollama',
-    name: '本地 Ollama',
-    badge: '本地私有',
+    name: 'Ollama 本地',
     baseURL: 'http://localhost:11434/v1',
     model: 'qwen2.5:7b',
-    latencyHint: '本地',
-    icon: Layers,
-    theme: {
-      activeBorder: 'border-violet-500',
-      activeBg: 'bg-violet-500/12',
-      activeText: 'text-violet-500 dark:text-violet-400',
-      activeRing: 'ring-1 ring-violet-500/30',
-      badgeStyle: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/30',
-      hoverBorder: 'hover:border-violet-500/40'
-    }
+    icon: Layers
   },
   {
     id: 'custom',
     name: '自定义接口',
-    badge: '通用兼容',
     baseURL: '',
     model: '',
-    latencyHint: '自定义',
-    icon: KeyRound,
-    theme: {
-      activeBorder: 'border-rose-500',
-      activeBg: 'bg-rose-500/12',
-      activeText: 'text-rose-500 dark:text-rose-400',
-      activeRing: 'ring-1 ring-rose-500/30',
-      badgeStyle: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
-      hoverBorder: 'hover:border-rose-500/40'
-    }
+    icon: KeyRound
   }
 ];
 
@@ -475,7 +406,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
       setTimeout(() => {
         setSaveSuccess(false);
         onSaved?.();
-      }, 600);
+      }, 450);
     } catch (err) {
       console.error('[AiConfigSection] save failed:', err);
       sonnerToast.error('保存失败，请稍后重试');
@@ -489,56 +420,39 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
 
   return (
     <div className={cn('space-y-4 text-left w-full min-w-0 max-w-full', className)}>
-      {/* 1. 总开关卡片 */}
-      <div className="flex items-center justify-between p-3.5 sm:p-4 rounded-xl border border-border bg-card shadow-xs">
-        <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-          <div
+      {/* 1. 紧凑状态与总开关条（避免重复大图标和冗长说明） */}
+      <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border/70 bg-secondary/25">
+        <div className="flex items-center gap-2 min-w-0">
+          <Label
+            htmlFor="ai-master-switch"
+            className="text-sm font-medium tracking-tight text-foreground cursor-pointer"
+          >
+            启用 AI 助手
+          </Label>
+          <Badge
+            variant="outline"
             className={cn(
-              'size-9 rounded-lg flex items-center justify-center shrink-0 border transition-colors',
+              'text-[11px] px-2 py-0 h-5 font-medium rounded-full border shrink-0',
               enabled
-                ? 'bg-primary/10 text-primary border-primary/25'
-                : 'bg-muted/40 text-muted-foreground border-border'
+                ? apiKey.trim()
+                  ? 'bg-[var(--down-soft)] text-[var(--success)] border-[var(--down-border)]'
+                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                : 'bg-muted/30 text-muted-foreground border-border'
             )}
           >
-            <Sparkles className="size-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Label
-                htmlFor="ai-master-switch"
-                className="text-sm font-semibold tracking-tight text-foreground cursor-pointer"
-              >
-                启用 AI 助手
-              </Label>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'text-xs px-2 py-0.5 font-medium rounded-full border shrink-0',
-                  enabled
-                    ? apiKey.trim()
-                      ? 'bg-[var(--down-soft)] text-[var(--success)] border-[var(--down-border)]'
-                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-                    : 'bg-muted/30 text-muted-foreground border-border'
-                )}
-              >
-                {enabled ? (apiKey.trim() ? '已就绪' : '待配置 Key') : '未启用'}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-              用于持仓截图智能识别与行情页 AI 盘面简评（兼容 OpenAI 接口）
-            </p>
-          </div>
+            {enabled ? (apiKey.trim() ? '已就绪' : '待配置 Key') : '未启用'}
+          </Badge>
         </div>
         <Switch
           id="ai-master-switch"
           checked={enabled}
           onCheckedChange={(checked) => setEnabled(Boolean(checked))}
-          aria-label="启用 AI 截图识别"
+          aria-label="启用 AI 助手"
           className="shrink-0"
         />
       </div>
 
-      {/* 2. 推荐服务商 (规范网格布局) */}
+      {/* 2. 服务商快捷预设（3列紧凑切换，统一克制品牌色，不挤占下方表单视口） */}
       <div
         className={cn(
           'space-y-2 w-full min-w-0 transition-opacity duration-150',
@@ -546,97 +460,65 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
         )}
       >
         <div className="flex items-center justify-between">
-          <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <Cpu className="size-3.5 text-primary" />
-            <span>推荐服务商预设</span>
-          </Label>
-          <span className="text-xs text-muted-foreground">点击自动填入接口与默认模型</span>
+          <Label className="text-xs font-medium text-muted-foreground">快捷服务商预设</Label>
+          <span className="text-[11px] text-muted-foreground/80">点击自动填充接口与默认模型</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 w-full min-w-0">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full min-w-0">
           {PRESETS.map((preset) => {
             const isSelected = activePresetId === preset.id;
             const IconComponent = preset.icon;
-            const theme = preset.theme;
             return (
-              <div
+              <button
                 key={preset.id}
-                role="button"
-                tabIndex={0}
+                type="button"
                 onClick={() => applyPreset(preset)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    applyPreset(preset);
-                  }
-                }}
                 className={cn(
-                  'group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-xl border text-left cursor-pointer transition-[background-color,border-color,box-shadow,color] duration-150 ease-out select-none min-w-0 overflow-hidden',
+                  'flex items-center justify-between gap-1.5 h-9 px-3 rounded-lg border text-left text-xs transition-colors cursor-pointer select-none min-w-0',
                   isSelected
-                    ? cn(theme.activeBorder, theme.activeBg, theme.activeRing, 'shadow-xs')
-                    : 'bg-card/70 border-border hover:bg-card hover:border-primary/40'
+                    ? 'bg-[var(--primary-soft)] border-[var(--primary-border)] text-[var(--portfolio-link)] font-semibold'
+                    : 'bg-card border-border/70 text-foreground/85 hover:bg-secondary/50 hover:border-border font-medium'
                 )}
               >
-                <div className="flex items-center justify-between gap-1 min-w-0 mb-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0 font-medium text-xs text-foreground">
-                    <IconComponent
-                      className={cn(
-                        'size-3.5 shrink-0 transition-colors',
-                        isSelected ? theme.activeText : 'text-muted-foreground group-hover:text-foreground'
-                      )}
-                    />
-                    <span className="truncate font-semibold">{preset.name}</span>
-                  </div>
-                  <Badge
-                    variant="outline"
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <IconComponent
                     className={cn(
-                      'text-[11px] px-1.5 py-0 h-4.5 font-normal shrink-0 border rounded-md',
-                      isSelected ? theme.badgeStyle : 'bg-secondary text-muted-foreground border-border/60'
+                      'size-3.5 shrink-0',
+                      isSelected ? 'text-[var(--portfolio-link)]' : 'text-muted-foreground'
                     )}
-                  >
-                    {preset.badge}
-                  </Badge>
-                </div>
-
-                <div className="flex items-center justify-between pt-1.5 border-t border-border/40 text-xs text-muted-foreground font-mono min-w-0">
-                  <span className="truncate max-w-[110px]">{preset.model || '自定义端点'}</span>
+                  />
+                  <span className="truncate">{preset.name}</span>
+                </span>
+                {preset.tag && (
                   <span
                     className={cn(
-                      'text-[11px] shrink-0 font-sans',
-                      isSelected ? theme.activeText : 'text-muted-foreground/70'
+                      'text-[10px] px-1.5 py-0.5 rounded shrink-0 leading-none',
+                      isSelected
+                        ? 'bg-[var(--primary-border)]/40 text-[var(--portfolio-link)]'
+                        : 'bg-secondary text-muted-foreground'
                     )}
                   >
-                    {preset.latencyHint}
+                    {preset.tag}
                   </span>
-                </div>
-              </div>
+                )}
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* 3. 接口与模型配置 */}
+      {/* 3. 核心凭证与模型参数（平铺呈现，无多余嵌套卡片框，首屏即见全部输入框） */}
       <div
         className={cn(
-          'p-4 sm:p-5 rounded-xl border border-border bg-card shadow-xs space-y-4 w-full min-w-0 transition-opacity duration-150',
+          'space-y-3.5 pt-3.5 border-t border-border/70 w-full min-w-0 transition-opacity duration-150',
           !enabled && 'opacity-50 pointer-events-none'
         )}
       >
-        <div className="flex items-center justify-between pb-2.5 border-b border-border">
-          <div className="text-xs font-semibold tracking-tight text-foreground flex items-center gap-2">
-            <div className="size-7 rounded-lg flex items-center justify-center bg-primary/10 text-primary border border-primary/20 shrink-0">
-              <KeyRound className="size-3.5" />
-            </div>
-            <span>接口与模型参数</span>
-          </div>
-          <span className="text-xs text-muted-foreground font-mono">OpenAI Compatible</span>
-        </div>
-
         {/* API Key */}
         <div className="space-y-1.5 min-w-0">
-          <Label htmlFor="ai-api-key" className="text-xs font-semibold text-foreground flex items-center gap-1">
+          <Label htmlFor="ai-api-key" className="text-xs font-medium text-foreground flex items-center gap-1">
             <span>API Key</span>
-            <span className="text-destructive font-bold">*</span>
+            <span className="text-destructive">*</span>
           </Label>
           <div className="relative flex items-center min-w-0">
             <Input
@@ -648,7 +530,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                 setTestResult(null);
               }}
               placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx"
-              className="w-full h-9.5 pr-10 text-[16PX] md:text-xs bg-background font-mono border-border focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
+              className="w-full h-9 pr-10 text-[16PX] md:text-xs bg-background font-mono border-border/80 focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
             />
             <button
               type="button"
@@ -664,21 +546,19 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
 
         {/* 接口地址 */}
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="ai-base-url" className="text-xs font-semibold text-foreground flex items-center gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="ai-base-url" className="text-xs font-medium text-foreground flex items-center gap-1">
               <span>接口地址 (Base URL)</span>
-              <span className="text-destructive font-bold">*</span>
+              <span className="text-destructive">*</span>
             </Label>
             {baseURL !== 'https://api.deepseek.com/v1' && (
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={() => setBaseURL('https://api.deepseek.com/v1')}
-                className="h-6 px-2 text-[11px] font-medium rounded-md border-border/80 hover:border-primary/40 hover:bg-primary/5 text-primary hover:text-primary transition-all cursor-pointer"
+                className="text-[11px] font-medium text-[var(--portfolio-link)] hover:underline cursor-pointer"
               >
                 恢复默认
-              </Button>
+              </button>
             )}
           </div>
           <Input
@@ -690,24 +570,24 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
               setTestResult(null);
             }}
             placeholder="https://api.deepseek.com/v1"
-            className="w-full h-9.5 text-[16PX] md:text-xs bg-background font-mono border-border focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
+            className="w-full h-9 text-[16PX] md:text-xs bg-background font-mono border-border/80 focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
           />
         </div>
 
         {/* 模型名称 */}
         <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-1">
-            <Label htmlFor="ai-model-input" className="text-xs font-semibold text-foreground flex items-center gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="ai-model-input" className="text-xs font-medium text-foreground flex items-center gap-1">
               <span>模型名称 (Model)</span>
-              <span className="text-destructive font-bold">*</span>
+              <span className="text-destructive">*</span>
             </Label>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={handleFetchModels}
               disabled={fetchingModels || !apiKey.trim()}
-              className="h-6.5 px-2 text-xs gap-1 rounded-md border-border hover:border-primary/40 cursor-pointer"
+              className="h-6 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
             >
               <RefreshCw className={cn('size-3', fetchingModels && 'animate-spin')} />
               <span>{fetchingModels ? '拉取中…' : '获取模型列表'}</span>
@@ -723,7 +603,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                   setTestResult(null);
                 }}
               >
-                <SelectTrigger className="flex-1 h-9.5 bg-background text-xs font-mono border-border rounded-lg">
+                <SelectTrigger className="flex-1 h-9 bg-background text-xs font-mono border-border/80 rounded-lg">
                   <SelectValue placeholder="选择模型" />
                 </SelectTrigger>
                 <SelectContent className="!z-[13020] max-h-56">
@@ -739,7 +619,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                 variant="outline"
                 size="sm"
                 onClick={() => setIsManualInput(true)}
-                className="h-9.5 px-3 text-xs shrink-0 rounded-lg border-border cursor-pointer"
+                className="h-9 px-3 text-xs shrink-0 rounded-lg border-border/80 cursor-pointer"
               >
                 手动输入
               </Button>
@@ -755,7 +635,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                   setTestResult(null);
                 }}
                 placeholder="deepseek-chat"
-                className="flex-1 h-9.5 text-[16PX] md:text-xs bg-background font-mono border-border focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
+                className="flex-1 h-9 text-[16PX] md:text-xs bg-background font-mono border-border/80 focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg"
               />
               {modelList.length > 0 && (
                 <Button
@@ -763,7 +643,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                   variant="outline"
                   size="sm"
                   onClick={() => setIsManualInput(false)}
-                  className="h-9.5 px-3 text-xs gap-1 shrink-0 rounded-lg border-border cursor-pointer"
+                  className="h-9 px-3 text-xs gap-1 shrink-0 rounded-lg border-border/80 cursor-pointer"
                 >
                   <ListFilter className="size-3.5" />
                   <span>选择模型</span>
@@ -775,7 +655,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
           {modelFetchMsg && (
             <div
               className={cn(
-                'text-xs mt-1 flex items-center gap-1.5',
+                'text-xs flex items-center gap-1.5',
                 modelList.length > 0 ? 'text-[var(--success)]' : 'text-muted-foreground'
               )}
             >
@@ -786,7 +666,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
         </div>
       </div>
 
-      {/* 4. 表单独立操作栏（置于禁用区域外部，关闭总开关后依然可点击保存） */}
+      {/* 4. 测试结果反馈与表单独立操作栏（位于禁用态外部，关闭总开关后仍可保存） */}
       {(showTestButton || showImmediateSaveButton || testResult) && (
         <div className="flex flex-col gap-2.5 pt-1">
           {testResult && (
@@ -808,7 +688,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
           )}
 
           {(showTestButton || showImmediateSaveButton) && (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-border/70">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border/70">
               <div className="flex items-center gap-2 min-w-0">
                 {showTestButton && (
                   <Button
