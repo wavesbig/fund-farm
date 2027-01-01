@@ -88,6 +88,95 @@ export const CHANGE_TYPE_CONFIG: Record<
 
 export const BUILTIN_RELEASES: ReleaseLog[] = [
   {
+    id: 'v1.1.0',
+    tagName: 'v1.1.0',
+    version: '1.1.0',
+    title: 'v1.1.0 版本更新',
+    publishedAt: '2027-01-01',
+    htmlUrl: 'https://github.com/wavesbig/fund-farm/releases/tag/v1.1.0',
+    items: [
+      {
+        id: 'v1.1.0-0',
+        type: 'feat',
+        scope: 'market',
+        description: '新增市场情绪温度计、五档资金走向分析、南北向资金与多周期热点板块聚合引擎及接口',
+        raw: 'feat(market): 新增市场情绪温度计、五档资金走向分析、南北向资金与多周期热点板块聚合引擎及接口'
+      },
+      {
+        id: 'v1.1.0-1',
+        type: 'feat',
+        scope: 'market',
+        description:
+          '重构行情页落地情绪温度计、资金流向、行业主力攻防榜、热点板块与持仓共振，全指标配备通俗人话解释并支持 AI 盘面简评',
+        raw: 'feat(market): 重构行情页落地情绪温度计、资金流向、行业主力攻防榜、热点板块与持仓共振，全指标配备通俗人话解释并支持 AI 盘面简评'
+      },
+      {
+        id: 'v1.1.0-2',
+        type: 'feat',
+        scope: 'market',
+        description:
+          '重构全部板块多周期全景排行与关联基金弹框，区分场外基金与场内 ETF 并补齐实时估值，修复嵌套弹框连带关闭问题',
+        raw: 'feat(market): 重构全部板块多周期全景排行与关联基金弹框，区分场外基金与场内 ETF 并补齐实时估值，修复嵌套弹框连带关闭问题'
+      },
+      {
+        id: 'v1.1.0-3',
+        type: 'feat',
+        scope: 'market',
+        description:
+          '加固东财板块防限流机制，一级行业批量直连并补充新浪财经回退与过期缓存兜底，修正沪深资金守恒与历史主力占比口径',
+        raw: 'feat(market): 加固东财板块防限流机制，一级行业批量直连并补充新浪财经回退与过期缓存兜底，修正沪深资金守恒与历史主力占比口径'
+      },
+      {
+        id: 'v1.1.0-4',
+        type: 'feat',
+        scope: 'mcp',
+        description: '新增 `get_market_sentiment`、`get_capital_flows`、`get_hot_sectors` 只读监控工具并融入养基日报',
+        raw: 'feat(mcp): 新增 `get_market_sentiment`、`get_capital_flows`、`get_hot_sectors` 只读监控工具并融入养基日报'
+      },
+      {
+        id: 'v1.1.0-5',
+        type: 'style',
+        scope: 'theme',
+        description: '统一全站中性炭黑 / 洁净浅灰金融语义色板（WCAG AA/AAA）与核心操作高亮层次',
+        raw: 'style(theme): 统一全站中性炭黑 / 洁净浅灰金融语义色板（WCAG AA/AAA）与核心操作高亮层次'
+      },
+      {
+        id: 'v1.1.0-6',
+        type: 'style',
+        scope: 'ui',
+        description: '优化顶栏居中对称、左侧导航常驻展示及首页分组分段栏对齐',
+        raw: 'style(ui): 优化顶栏居中对称、左侧导航常驻展示及首页分组分段栏对齐'
+      },
+      {
+        id: 'v1.1.0-7',
+        type: 'refactor',
+        scope: 'settings',
+        description: '重构偏好设置弹框为无全局页脚双栏自动保存架构，常规偏好修改即时落盘至 SQLite',
+        raw: 'refactor(settings): 重构偏好设置弹框为无全局页脚双栏自动保存架构，常规偏好修改即时落盘至 SQLite'
+      },
+      {
+        id: 'v1.1.0-8',
+        type: 'style',
+        scope: 'ai',
+        description: '精简 AI 大模型配置表单层级并去重测试连接按钮，统一 AI 配置、使用帮助与编辑标签弹框边距规范',
+        raw: 'style(ai): 精简 AI 大模型配置表单层级并去重测试连接按钮，统一 AI 配置、使用帮助与编辑标签弹框边距规范'
+      },
+      {
+        id: 'v1.1.0-9',
+        type: 'ci',
+        scope: 'docker',
+        description: '新增标签推送自动构建并发布多架构（amd64/arm64）GHCR 镜像工作流',
+        raw: 'ci(docker): 新增标签推送自动构建并发布多架构（amd64/arm64）GHCR 镜像工作流'
+      },
+      {
+        id: 'v1.1.0-10',
+        type: 'docs',
+        description: '更新 README、设计系统规范、应用内使用帮助指南与新版界面截图',
+        raw: 'docs: 更新 README、设计系统规范、应用内使用帮助指南与新版界面截图'
+      }
+    ]
+  },
+  {
     id: 'v1.0.16',
     tagName: 'v1.0.16',
     version: '1.0.16',
