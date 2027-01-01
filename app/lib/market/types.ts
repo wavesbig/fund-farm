@@ -180,7 +180,13 @@ export interface SectorRelatedFundItem {
   trackingIndex: string | null;
   matchType: 'index' | 'name';
   isEtf: boolean;
+  fundChannel: 'etf' | 'otc';
   score: number;
+  dwjz?: number | null;
+  jzrq?: string | null;
+  gsz?: number | null;
+  gszzl?: number | null;
+  gztime?: string | null;
 }
 
 export interface SectorDetailResponse {

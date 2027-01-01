@@ -12,8 +12,48 @@ import type {
   MarketLimitStats,
   MarketStyleComparison,
   MarketTurnoverStats,
-  SectorCategory
+  SectorCategory,
+  SectorPeriod,
+  SectorSortKey
 } from './types';
+
+/**
+ * 东方财富 31 个一级行业板块固定 secid 清单
+ * 走 ulist.np/get 单次批量拉取全部多周期指标，彻底规避 clist/get 的并发限流风控
+ */
+const EASTMONEY_L1_SECTOR_SECIDS: string[] = [
+  '90.BK1200', // 电力设备
+  '90.BK1201', // 电子
+  '90.BK1202', // 房地产
+  '90.BK1203', // 非银金融
+  '90.BK1204', // 国防军工
+  '90.BK1205', // 机械设备
+  '90.BK1206', // 基础化工
+  '90.BK1207', // 计算机
+  '90.BK1208', // 建筑材料
+  '90.BK1209', // 建筑装饰
+  '90.BK1210', // 交通运输
+  '90.BK1211', // 汽车
+  '90.BK1212', // 轻工制造
+  '90.BK1213', // 商贸零售
+  '90.BK1214', // 社会服务
+  '90.BK1215', // 通信
+  '90.BK1216', // 医药生物
+  '90.BK1217', // 综合
+  '90.BK0475', // 银行
+  '90.BK0478', // 有色金属
+  '90.BK0479', // 钢铁
+  '90.BK0486', // 传媒
+  '90.BK0437', // 煤炭
+  '90.BK0427', // 公用事业
+  '90.BK0433', // 农林牧渔
+  '90.BK0438', // 食品饮料
+  '90.BK0464', // 石油石化
+  '90.BK0436', // 纺织服饰
+  '90.BK0456', // 家用电器
+  '90.BK1035', // 美容护理
+  '90.BK0728' // 环保
+];
 
 const EM_HEADERS: Record<string, string> = {
   'User-Agent':
@@ -379,52 +419,11 @@ export async function fetchCrossBorderFlow(totalMarketTurnover?: number): Promis
   };
 }
 
-/**
- * 6. 拉取东财行业/概念板块全量列表（含今日 / 5日 / 10日涨跌幅与主力净流入）
- * 注意：东方财富 clist/get 单页硬上限为 100 条，因此按 total 自动并行分页拉齐全量，避免热门概念/细分行业被截断
- */
-export async function fetchSectorListRaw(
+function mapEastmoneySectorRows(
+  allRows: any[],
   category: SectorCategory,
-  options: { filterNoise?: boolean } = {}
-): Promise<Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[]> {
-  const fsMap: Record<SectorCategory, string> = {
-    industry_l1: 'm:90+t:2+s:2',
-    industry_l2: 'm:90+t:2+s:4',
-    concept: 'm:90+t:3+f:!50'
-  };
-  const maxPagesMap: Record<SectorCategory, number> = {
-    industry_l1: 1,
-    industry_l2: 2,
-    concept: 7
-  };
-
-  const fs = fsMap[category];
-  const pageSize = 100;
-  const maxPages = maxPagesMap[category];
-  const fields = 'f12,f14,f3,f6,f8,f62,f184,f109,f160,f164,f165,f174,f175,f104,f105,f128,f140,f136';
-
-  const fetchPage = async (pageNum: number) => {
-    const query = `/api/qt/clist/get?pn=${pageNum}&pz=${pageSize}&po=1&np=1&fltt=2&invt=2&fid=f62&fs=${encodeURIComponent(fs)}&fields=${fields}`;
-    return fetchJsonWithFallback(`https://push2.eastmoney.com${query}`, `https://push2delay.eastmoney.com${query}`);
-  };
-
-  const firstPage = await fetchPage(1);
-  const firstDiff: any[] = isArray(firstPage?.data?.diff) ? firstPage.data.diff : [];
-  const totalCount = toNum(firstPage?.data?.total) ?? firstDiff.length;
-  const totalPages = Math.min(maxPages, Math.max(1, Math.ceil(totalCount / pageSize)));
-
-  const allRows: any[] = [...firstDiff];
-  if (totalPages > 1) {
-    const restPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
-    const settled = await Promise.allSettled(restPages.map((pn) => fetchPage(pn)));
-    for (const res of settled) {
-      if (res.status === 'fulfilled' && isArray(res.value?.data?.diff)) {
-        allRows.push(...res.value.data.diff);
-      }
-    }
-  }
-
-  const shouldFilterNoise = category === 'concept' && options.filterNoise !== false;
+  shouldFilterNoise: boolean
+): Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[] {
   const seenCodes = new Set<string>();
   const items: Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[] = [];
 
@@ -467,6 +466,153 @@ export async function fetchSectorListRaw(
   }
 
   return items;
+}
+
+/**
+ * 新浪财经板块资金流兜底源（当东财 clist/get 偶发风控重置连接时无缝接管）
+ */
+async function fetchSinaSectorsFallback(
+  category: SectorCategory,
+  shouldFilterNoise: boolean,
+  sort: SectorSortKey = 'hot'
+): Promise<Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[]> {
+  const fenlei = category === 'concept' ? 1 : 0;
+  const sinaSort = sort === 'change_pct' ? 'avg_changeratio' : 'netamount';
+  const url = `https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_bk?page=1&num=100&sort=${sinaSort}&asc=0&fenlei=${fenlei}`;
+
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': EM_HEADERS['User-Agent'],
+      Referer: 'https://finance.sina.com.cn/'
+    },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+  if (!res.ok) {
+    throw new Error(`Sina fallback HTTP ${res.status}`);
+  }
+  const rawList = await res.json();
+  if (!isArray(rawList) || rawList.length === 0) {
+    throw new Error('Sina fallback empty');
+  }
+
+  const seen = new Set<string>();
+  const items: Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[] = [];
+  for (const row of rawList) {
+    const code = isString(row?.category) ? row.category.trim() : '';
+    const rawName = isString(row?.name) ? row.name.trim() : '';
+    if (!code || !rawName || seen.has(code)) continue;
+    seen.add(code);
+    if (shouldFilterNoise && isNoiseConceptName(rawName)) continue;
+
+    const pct1d = toNum(row?.avg_changeratio);
+    const ratio1d = toNum(row?.ratioamount);
+    const inAmt = toNum(row?.inamount) ?? 0;
+    const outAmt = toNum(row?.outamount) ?? 0;
+    const leaderName = isString(row?.ts_name) ? row.ts_name.trim() : '';
+    const leaderCode = isString(row?.ts_symbol) ? row.ts_symbol.replace(/^(sh|sz|bj)/i, '').trim() : '';
+    const leaderPctRaw = toNum(row?.ts_changeratio);
+
+    items.push({
+      code,
+      name: normalizeSectorName(rawName) || rawName,
+      type: category,
+      changePct1d: !isNil(pct1d) ? roundNum(pct1d * 100, 2) : null,
+      changePct5d: null,
+      changePct10d: null,
+      mainNetInflow1d: toNum(row?.netamount),
+      mainNetRatio1d: !isNil(ratio1d) ? roundNum(ratio1d * 100, 2) : null,
+      mainNetInflow5d: null,
+      mainNetRatio5d: null,
+      mainNetInflow10d: null,
+      mainNetRatio10d: null,
+      turnover: inAmt + outAmt > 0 ? inAmt + outAmt : null,
+      turnoverRate: null,
+      upCount: 0,
+      downCount: 0,
+      leaderStock: leaderName
+        ? {
+            code: leaderCode,
+            name: leaderName,
+            changePct: !isNil(leaderPctRaw) ? roundNum(leaderPctRaw * 100, 2) : null
+          }
+        : null
+    });
+  }
+
+  return items;
+}
+
+function resolveEastmoneySortFid(period: SectorPeriod, sort: SectorSortKey): string {
+  if (sort === 'change_pct') {
+    return period === '5d' ? 'f109' : period === '10d' ? 'f160' : 'f3';
+  }
+  if (sort === 'net_ratio') {
+    return period === '5d' ? 'f165' : period === '10d' ? 'f175' : 'f184';
+  }
+  return period === '5d' ? 'f164' : period === '10d' ? 'f174' : 'f62';
+}
+
+export interface SectorListFetchResult {
+  items: Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[];
+  fallbackSource?: string;
+}
+
+/**
+ * 6. 高可用拉取行业/概念板块列表：
+ * - 一级行业 (31个)：直接走 ulist.np/get 单次批量拉全量，100% 免疫 clist/get 限流风控
+ * - 细分行业 / 热门概念：按目标排序字段 fid 拉单页东财 clist/get（不并发翻页防风控）；若遇限流自动无感兜底新浪财经
+ */
+export async function fetchSectorListRaw(
+  category: SectorCategory,
+  options: { filterNoise?: boolean; period?: SectorPeriod; sort?: SectorSortKey; order?: 'desc' | 'asc' } = {}
+): Promise<SectorListFetchResult> {
+  const fields = 'f12,f14,f3,f6,f8,f62,f184,f109,f160,f164,f165,f174,f175,f104,f105,f128,f140,f136';
+  const shouldFilterNoise = category === 'concept' && options.filterNoise !== false;
+  const period: SectorPeriod = options.period || '1d';
+  const sort: SectorSortKey = options.sort || 'hot';
+  const po = options.order === 'asc' ? 0 : 1;
+
+  // 1) 一级行业优先直接走 ulist.np/get（单次全量 31 个、200ms 且不受 clist 反爬影响）
+  if (category === 'industry_l1') {
+    try {
+      const secids = EASTMONEY_L1_SECTOR_SECIDS.join(',');
+      const query = `/api/qt/ulist.np/get?fltt=2&secids=${encodeURIComponent(secids)}&fields=${fields}`;
+      const json = await fetchJsonWithFallback(
+        `https://push2.eastmoney.com${query}`,
+        `https://push2delay.eastmoney.com${query}`
+      );
+      const diff: any[] = isArray(json?.data?.diff) ? json.data.diff : [];
+      if (diff.length > 0) {
+        return { items: mapEastmoneySectorRows(diff, category, false) };
+      }
+    } catch {
+      // fall through to Sina fallback below
+    }
+    const sinaItems = await fetchSinaSectorsFallback(category, false, sort);
+    return { items: sinaItems, fallbackSource: 'sina_sector_flow' };
+  }
+
+  // 2) 细分行业 / 概念板块：按当前排序维度 fid 拉单页东财 clist/get（避免并发翻页触发风控）
+  const fs = category === 'industry_l2' ? 'm:90+t:2+s:4' : 'm:90+t:3+f:!50';
+  const fid = resolveEastmoneySortFid(period, sort);
+  const query = `/api/qt/clist/get?pn=1&pz=100&po=${po}&np=1&fltt=2&invt=2&fid=${fid}&fs=${encodeURIComponent(fs)}&fields=${fields}`;
+
+  try {
+    const json = await fetchJsonWithFallback(
+      `https://push2.eastmoney.com${query}`,
+      `https://push2delay.eastmoney.com${query}`
+    );
+    const diff: any[] = isArray(json?.data?.diff) ? json.data.diff : [];
+    if (diff.length > 0) {
+      return { items: mapEastmoneySectorRows(diff, category, shouldFilterNoise) };
+    }
+  } catch {
+    // clist 偶发限流，自动降级至新浪财经板块资金流
+  }
+
+  const sinaItems = await fetchSinaSectorsFallback(category, shouldFilterNoise, sort);
+  return { items: sinaItems, fallbackSource: 'sina_sector_flow' };
 }
 
 /**

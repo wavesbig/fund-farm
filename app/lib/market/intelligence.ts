@@ -4,6 +4,7 @@ import timezone from 'dayjs/plugin/timezone';
 import { isNil } from 'lodash';
 import { DEFAULT_TZ } from '@/app/constants';
 import { isTradingDay, loadHolidaysForYear } from '@/app/lib/tradingCalendar';
+import { fetchLiveValuations } from '@/app/lib/mcp/marketData';
 import {
   fetchCrossBorderFlow,
   fetchLimitPools,
@@ -152,6 +153,13 @@ async function getOrFetchCached<T>(
         expiresAt: finishedAt + ttl
       });
       return data;
+    })
+    .catch((err) => {
+      // Stale-If-Error：上游瞬时抖动时优先返回最近一次有效缓存，避免整页 500
+      if (cached) {
+        return cached.data;
+      }
+      throw err;
     })
     .finally(() => {
       inFlightStore.delete(key);
@@ -413,15 +421,21 @@ export async function getHotSectors(
   const limit = Math.max(1, Math.min(600, options.limit ?? 30));
 
   const session = await getMarketSessionStatus();
-  const cacheKey = `sectors_raw:${type}:${filterNoise ? '1' : '0'}`;
+  const sortKeyPart = type === 'industry_l1' ? 'all' : `${period}:${sort}:${order}`;
+  const cacheKey = `sectors_raw:${type}:${filterNoise ? '1' : '0'}:${sortKeyPart}`;
 
-  const [bundle, rawSectors] = await Promise.all([
+  const [bundle, sectorFetchResult] = await Promise.all([
     fetchCoreMarketBundle(options.forceRefresh),
-    getOrFetchCached(cacheKey, () => fetchSectorListRaw(type, { filterNoise }), {
+    getOrFetchCached(cacheKey, () => fetchSectorListRaw(type, { filterNoise, period, sort, order }), {
       forceRefresh: options.forceRefresh,
       isTradingSession: session.isTradingSession
     })
   ]);
+
+  const rawSectors = sectorFetchResult.items;
+  const degradedSources = sectorFetchResult.fallbackSource
+    ? Array.from(new Set([...bundle.degradedSources, sectorFetchResult.fallbackSource]))
+    : bundle.degradedSources;
 
   const limitUpMap = bundle.limitPools?.limitUpCountBySector ?? {};
 
@@ -462,7 +476,7 @@ export async function getHotSectors(
     filterNoise,
     total: enriched.length,
     items: enriched.slice(0, limit),
-    degradedSources: bundle.degradedSources
+    degradedSources
   };
 }
 
@@ -592,11 +606,41 @@ export async function getSectorDetail(options: {
   const targetName = matchedSector?.name || options.name || '';
   const { keywords, funds } = targetName ? findRelatedFundsForSector(targetName, limit) : { keywords: [], funds: [] };
 
+  // 批量补充关联基金的实时估算涨幅与最新净值，让弹窗直接可读可对比
+  const liveMap =
+    funds.length > 0
+      ? await fetchLiveValuations(funds.map((f) => f.code)).catch(
+          () =>
+            ({}) as Record<
+              string,
+              {
+                dwjz: number | null;
+                jzrq: string | null;
+                gsz: number | null;
+                gszzl: number | null;
+                gztime: string | null;
+              }
+            >
+        )
+      : {};
+
+  const enrichedFunds = funds.map((f) => {
+    const live = liveMap[f.code];
+    return {
+      ...f,
+      dwjz: live?.dwjz ?? null,
+      jzrq: live?.jzrq ?? null,
+      gsz: live?.gsz ?? null,
+      gszzl: live?.gszzl ?? null,
+      gztime: live?.gztime ?? null
+    };
+  });
+
   return {
     asOf,
     tradeDate,
     sector: matchedSector,
     keywords,
-    relatedFunds: funds
+    relatedFunds: enrichedFunds
   };
 }

@@ -216,11 +216,12 @@ export function findRelatedFundsForSector(
 
     if (score <= 0) continue;
 
-    const isEtf = /ETF/i.test(fundName);
+    const hasEtfWord = /ETF/i.test(fundName);
     const isLianjie = fundName.includes('联接');
+    const isPureEtf = hasEtfWord && !isLianjie;
     const isClassC = /C$|C\)|C）/.test(fundName);
-    if (isEtf && !isLianjie) score += 16;
-    else if (isLianjie) score += 10;
+    if (isPureEtf) score += 14;
+    else if (isLianjie) score += 13;
     if (fundName.includes(exactClean)) score += 10;
     if (isClassC) score -= 4;
 
@@ -229,7 +230,8 @@ export function findRelatedFundsForSector(
       name: fundName,
       trackingIndex,
       matchType: 'index',
-      isEtf,
+      isEtf: isPureEtf,
+      fundChannel: isPureEtf ? 'etf' : 'otc',
       score
     });
     seenCodes.add(code);
@@ -255,10 +257,12 @@ export function findRelatedFundsForSector(
       }
 
       if (score <= 0) continue;
-      const isEtf = /ETF/i.test(fund.name);
-      const isIndex = fund.name.includes('指数') || isEtf;
-      if (isEtf) score += 12;
-      else if (isIndex) score += 8;
+      const hasEtfWord = /ETF/i.test(fund.name);
+      const isLianjie = fund.name.includes('联接');
+      const isPureEtf = hasEtfWord && !isLianjie;
+      const isIndex = fund.name.includes('指数') || hasEtfWord;
+      if (isPureEtf) score += 10;
+      else if (isLianjie || isIndex) score += 9;
       if (/C$|C\)|C）/.test(fund.name)) score -= 4;
 
       candidates.push({
@@ -266,7 +270,8 @@ export function findRelatedFundsForSector(
         name: fund.name,
         trackingIndex: catalog.targetsByCode[fund.code] || null,
         matchType: 'name',
-        isEtf,
+        isEtf: isPureEtf,
+        fundChannel: isPureEtf ? 'etf' : 'otc',
         score
       });
       seenCodes.add(fund.code);
@@ -275,18 +280,34 @@ export function findRelatedFundsForSector(
 
   candidates.sort((a, b) => b.score - a.score || a.code.localeCompare(b.code));
 
-  // 同系列基金去重（避免同一只基金 A/C/E 连续占据多行）
-  const deduped: SectorRelatedFundItem[] = [];
+  // 同系列基金去重，并均衡召回场外基金（联接/指数/主题）与场内 ETF，避免只返回场内 ETF
+  const otcBucket: SectorRelatedFundItem[] = [];
+  const etfBucket: SectorRelatedFundItem[] = [];
   const seenSeries = new Set<string>();
+  const halfCap = Math.ceil(limit / 2);
+
   for (const item of candidates) {
-    const seriesKey = getSeriesKey(item.name);
+    const seriesKey = `${item.fundChannel}:${getSeriesKey(item.name)}`;
     if (seenSeries.has(seriesKey)) continue;
     seenSeries.add(seriesKey);
-    deduped.push(item);
-    if (deduped.length >= limit) break;
+    if (item.fundChannel === 'etf') {
+      if (etfBucket.length < limit) etfBucket.push(item);
+    } else {
+      if (otcBucket.length < limit) otcBucket.push(item);
+    }
+    if (otcBucket.length >= halfCap && etfBucket.length >= halfCap) {
+      // 两侧都凑够一半后可继续补充少量，最多扫描到两倍上限
+      if (otcBucket.length + etfBucket.length >= limit * 2) break;
+    }
   }
 
-  return { keywords, funds: deduped };
+  const takeOtc = Math.min(otcBucket.length, Math.max(halfCap, limit - Math.min(etfBucket.length, halfCap)));
+  const takeEtf = Math.min(etfBucket.length, limit - takeOtc);
+  const combined = [...otcBucket.slice(0, takeOtc), ...etfBucket.slice(0, takeEtf)].sort(
+    (a, b) => b.score - a.score || a.code.localeCompare(b.code)
+  );
+
+  return { keywords, funds: combined.slice(0, limit) };
 }
 
 /**
