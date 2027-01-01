@@ -21,6 +21,9 @@ import {
 } from './marketData';
 import { createFullMcpAuthContext, type McpAuthContext } from './auth';
 import { MCP_SCOPE_LABELS, type McpScope } from './keys';
+import { getHotSectors, getMarketFlows, getMarketOverview } from '@/app/lib/market/intelligence';
+import { computeHoldingSectorResonance } from '@/app/lib/market/sectorFundMatcher';
+import type { SectorCategory, SectorPeriod, SectorSortKey } from '@/app/lib/market/types';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -290,6 +293,102 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
     annotations: {
       title: '全球大盘指数行情',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
+  },
+  {
+    name: 'get_market_sentiment',
+    title: 'A股市场情绪分析',
+    description:
+      '获取当前 A 股市场情绪温度计（0-100 综合评分与 5 档语义分级）、全市场涨跌家数分布、涨停/跌停/炸板与封板率、最高连板高度、两市及北证成交额（含盘中预估与5日均量对比）及大盘蓝筹/双创成长风格强弱。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        forceRefresh: {
+          type: 'boolean',
+          description: '是否尝试绕过缓存强刷（默认 false，受服务端 10 秒冷却保护）'
+        }
+      }
+    },
+    annotations: {
+      title: 'A股市场情绪分析',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
+  },
+  {
+    name: 'get_capital_flows',
+    title: '市场资金走向分析',
+    description:
+      '获取 A 股资金流向全景：当日主力/超大单/大单/中单/小单五档净流入结构与定性结论、近 N 日主力资金历史与连流入/流出天数、南向资金实时净买入与北向成交总额、以及一级行业主力净流入/流出 Top5。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: {
+          type: 'number',
+          description: '返回的历史资金流交易日数（默认 10，范围 5-20）'
+        },
+        sectorPeriod: {
+          type: 'string',
+          enum: ['1d', '5d', '10d'],
+          description: '行业资金流入/流出 Top5 统计周期（默认 1d）'
+        }
+      }
+    },
+    annotations: {
+      title: '市场资金走向分析',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true
+    }
+  },
+  {
+    name: 'get_hot_sectors',
+    title: '近期热点板块分析',
+    description:
+      '查询 A 股近期热点板块排行（支持一级行业/细分行业/概念板块，支持今日/近5日/近10日多周期，按综合热度/涨跌幅/主力净流入/净占比排序，自动过滤噪音伪概念；若同时具备持仓权限会自动标注用户持仓共振情况）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        type: {
+          type: 'string',
+          enum: ['industry_l1', 'industry_l2', 'concept'],
+          description: '板块类别：industry_l1（31个一级行业，默认）、industry_l2（128个细分行业）、concept（热门概念）'
+        },
+        period: {
+          type: 'string',
+          enum: ['1d', '5d', '10d'],
+          description: '统计周期：1d（今日，默认）、5d（近5日）、10d（近10日）'
+        },
+        sortBy: {
+          type: 'string',
+          enum: ['hot', 'change_pct', 'net_inflow', 'net_ratio'],
+          description:
+            '排序依据：hot（综合热度，默认）、change_pct（涨跌幅）、net_inflow（主力净流入）、net_ratio（主力净占比）'
+        },
+        order: {
+          type: 'string',
+          enum: ['desc', 'asc'],
+          description: '排序方向（默认 desc）'
+        },
+        filterNoise: {
+          type: 'boolean',
+          description: '概念板块是否自动过滤融资融券/深股通/昨日涨停等非产业噪音标签（默认 true）'
+        },
+        limit: {
+          type: 'number',
+          description: '返回条数（默认 15，最大 60）'
+        }
+      }
+    },
+    annotations: {
+      title: '近期热点板块分析',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -1124,6 +1223,9 @@ const TOOL_REQUIRED_SCOPES: Record<string, McpScope[]> = {
   list_funds: ['portfolio:read'],
   get_fund_detail: ['portfolio:read', 'market:read'], // 满足其一即可；仅 market:read 时自动脱敏个人持仓与流水
   get_market_indices: ['market:read'],
+  get_market_sentiment: ['market:read'],
+  get_capital_flows: ['market:read'],
+  get_hot_sectors: ['market:read'],
   get_earnings_history: ['earnings:read'],
   get_groups_and_dca: ['portfolio:read'],
   search_funds: ['market:read'],
@@ -1211,9 +1313,13 @@ function resolveDefaultScopeArg(rawScope: unknown, auth: McpAuthContext): unknow
 async function handleGetDailyBrief(args: Record<string, unknown>, auth: McpAuthContext) {
   const scopeArg = resolveDefaultScopeArg(args.scope, auth);
   const canReadMarket = auth.scopes.has('market:read');
-  const [{ data, updatedAt, scope, liveMap, rows }, indices] = await Promise.all([
+  const [{ data, updatedAt, scope, liveMap, rows }, indices, sentimentOverview, hotSectorsRes] = await Promise.all([
     fetchScopeRows(scopeArg, true, auth),
-    canReadMarket ? fetchServerMarketIndices(CORE_MONITOR_INDEX_CODES) : Promise.resolve([])
+    canReadMarket ? fetchServerMarketIndices(CORE_MONITOR_INDEX_CODES) : Promise.resolve([]),
+    canReadMarket ? getMarketOverview().catch(() => null) : Promise.resolve(null),
+    canReadMarket
+      ? getHotSectors({ type: 'industry_l1', period: '1d', sort: 'hot', limit: 5 }).catch(() => null)
+      : Promise.resolve(null)
   ]);
 
   const overview = buildSummaryFromRows(rows, data, scope, updatedAt, true, Object.keys(liveMap).length);
@@ -1222,6 +1328,36 @@ async function handleGetDailyBrief(args: Record<string, unknown>, auth: McpAuthC
   return {
     ...overview,
     coreIndices: indices,
+    marketSentiment: sentimentOverview
+      ? {
+          tradeDate: sentimentOverview.tradeDate,
+          sessionLabel: sentimentOverview.sessionLabel,
+          score: sentimentOverview.score,
+          level: sentimentOverview.level,
+          label: sentimentOverview.label,
+          summary: sentimentOverview.summary,
+          upCount: sentimentOverview.breadth.upCount,
+          downCount: sentimentOverview.breadth.downCount,
+          upRatio: sentimentOverview.breadth.upRatio,
+          limitUpCount: sentimentOverview.limitStats?.limitUpCount ?? null,
+          limitDownCount: sentimentOverview.limitStats?.limitDownCount ?? null,
+          sealRate: sentimentOverview.limitStats?.sealRate ?? null,
+          turnoverAmount: sentimentOverview.turnover.totalAmount,
+          mainNetInflow: sentimentOverview.mainNetInflow,
+          styleLeader: sentimentOverview.styleComparison.leader
+        }
+      : null,
+    hotSectorsTop5: hotSectorsRes
+      ? hotSectorsRes.items.map((s) => ({
+          code: s.code,
+          name: s.name,
+          hotScore: s.hotScore,
+          changePct1d: s.changePct1d,
+          changePct5d: s.changePct5d,
+          mainNetInflow1d: s.mainNetInflow1d,
+          limitUpCount: s.limitUpCount
+        }))
+      : [],
     alerts,
     funds: rows.map((r) => ({
       code: r.code,
@@ -1433,6 +1569,98 @@ async function handleGetMarketIndices(args: Record<string, unknown>) {
     count: indices.length,
     indices
   };
+}
+
+async function handleGetMarketSentiment(args: Record<string, unknown>) {
+  const forceRefresh = Boolean(args.forceRefresh);
+  const overview = await getMarketOverview({ forceRefresh });
+  return overview as unknown as Record<string, unknown>;
+}
+
+async function handleGetCapitalFlows(args: Record<string, unknown>) {
+  const rawDays = isNumber(args.days) ? args.days : Number(args.days);
+  const days = Number.isFinite(rawDays) ? Math.max(5, Math.min(20, Math.floor(rawDays))) : 10;
+  const rawPeriod = isString(args.sectorPeriod) ? args.sectorPeriod : '1d';
+  const sectorPeriod: SectorPeriod = rawPeriod === '5d' || rawPeriod === '10d' ? rawPeriod : '1d';
+
+  const flows = await getMarketFlows({ days, sectorPeriod });
+  // 精简分时点位以控制 MCP 返回上下文体积（每10分钟抽样 + 保留首尾）
+  const sampledIntraday = flows.intradaySeries.filter(
+    (_pt, idx, arr) => idx === 0 || idx === arr.length - 1 || idx % 10 === 0
+  );
+  return {
+    ...flows,
+    intradaySeries: sampledIntraday
+  } as unknown as Record<string, unknown>;
+}
+
+async function handleGetHotSectors(args: Record<string, unknown>, auth: McpAuthContext) {
+  const rawType = isString(args.type) ? args.type : 'industry_l1';
+  const type: SectorCategory = rawType === 'industry_l2' || rawType === 'concept' ? rawType : 'industry_l1';
+
+  const rawPeriod = isString(args.period) ? args.period : '1d';
+  const period: SectorPeriod = rawPeriod === '5d' || rawPeriod === '10d' ? rawPeriod : '1d';
+
+  const rawSort = isString(args.sortBy) ? args.sortBy : 'hot';
+  const sort: SectorSortKey =
+    rawSort === 'change_pct' || rawSort === 'net_inflow' || rawSort === 'net_ratio' ? rawSort : 'hot';
+
+  const order: 'desc' | 'asc' = args.order === 'asc' ? 'asc' : 'desc';
+  const filterNoise = args.filterNoise !== false;
+  const rawLimit = isNumber(args.limit) ? args.limit : Number(args.limit);
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(60, Math.floor(rawLimit))) : 15;
+
+  const res = await getHotSectors({ type, period, sort, order, filterNoise, limit });
+
+  // 若具备持仓读权限，按 allowedGroups 严格隔离后附带持仓共振基金统计
+  let holdingResonance: Record<string, string[]> = {};
+  if (auth.scopes.has('portfolio:read')) {
+    try {
+      const { data } = getAllData();
+      const holdingCodeSet = new Set<string>();
+      const allowAll = !auth.allowedGroups || auth.allowedGroups.includes('all');
+
+      if (allowAll) {
+        const rawHoldings = getRecord(data.holdings);
+        for (const [code, h] of Object.entries(rawHoldings)) {
+          if (parseHolding(h).share > 0) holdingCodeSet.add(code);
+        }
+      } else {
+        const rawGroupHoldings = getRecord(data.groupHoldings);
+        const rawHoldings = getRecord(data.holdings);
+        const groups = getArray(data.groups);
+        for (const allowed of auth.allowedGroups!) {
+          if (allowed === 'fav') {
+            const favCodes = getArray(data.favorites).filter((c): c is string => isString(c));
+            for (const code of favCodes) {
+              if (parseHolding(rawHoldings[code]).share > 0) holdingCodeSet.add(code);
+            }
+          } else {
+            const matchedGroup = groups.find(
+              (g: any) => isPlainObject(g) && (String(g.id) === allowed || String(g.name) === allowed)
+            ) as Record<string, unknown> | undefined;
+            const gid = matchedGroup ? String(matchedGroup.id) : allowed;
+            const bucket = getRecord(rawGroupHoldings[gid]);
+            for (const [code, h] of Object.entries(bucket)) {
+              if (parseHolding(h).share > 0) holdingCodeSet.add(code);
+            }
+          }
+        }
+      }
+
+      const holdingCodes = Array.from(holdingCodeSet);
+      if (holdingCodes.length > 0) {
+        holdingResonance = computeHoldingSectorResonance(holdingCodes, res.items);
+      }
+    } catch {
+      // ignore resonance errors
+    }
+  }
+
+  return {
+    ...res,
+    holdingResonance
+  } as unknown as Record<string, unknown>;
 }
 
 async function handleGetEarningsHistory(args: Record<string, unknown>, auth: McpAuthContext) {
@@ -1682,6 +1910,12 @@ export async function callMcpTool(
         return toToolResult(await handleGetFundDetail(args, auth));
       case 'get_market_indices':
         return toToolResult(await handleGetMarketIndices(args));
+      case 'get_market_sentiment':
+        return toToolResult(await handleGetMarketSentiment(args));
+      case 'get_capital_flows':
+        return toToolResult(await handleGetCapitalFlows(args));
+      case 'get_hot_sectors':
+        return toToolResult(await handleGetHotSectors(args, auth));
       case 'get_earnings_history':
         return toToolResult(await handleGetEarningsHistory(args, auth));
       case 'get_groups_and_dca':

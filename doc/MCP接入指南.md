@@ -30,7 +30,7 @@
 | :--- | :--- | :--- |
 | `portfolio:read` | 持仓与资产总览 | `get_daily_brief`、`get_portfolio_summary`、`list_funds`、`get_groups_and_dca`、`get_fund_detail`（含持仓）、资源 `portfolio/summary`、`funds/list`、`daily/brief`、提示词 `daily_fund_report` |
 | `earnings:read` | 收益历史与交易流水 | `get_earnings_history`、`get_transactions`、提示词 `fund_position_review`（需同时具备 `portfolio:read`） |
-| `market:read` | 大盘行情与基金搜索 | `get_market_indices`、`search_funds`、`get_fund_detail`（仅公开行情与走势，自动隐藏个人持仓与流水） |
+| `market:read` | 大盘行情与基金搜索 | `get_market_indices`、`get_market_sentiment`、`get_capital_flows`、`get_hot_sectors`、`search_funds`、`get_fund_detail`（仅公开行情与走势，自动隐藏个人持仓与流水） |
 
 ### 2. 分组白名单（`allowedGroups`）
 
@@ -121,11 +121,14 @@
 
 | 工具名 | 说明 |
 | :--- | :--- |
-| `get_daily_brief` | 一键养基日报：市场时段、核心大盘指数、组合盈亏（拆分正式净值与估值）、净值更新进度、领涨领跌、异动提醒 |
+| `get_daily_brief` | 一键养基日报：市场时段、核心大盘指数、市场情绪与热点板块Top5、组合盈亏（拆分正式净值与估值）、净值更新进度、领涨领跌、异动提醒 |
 | `get_portfolio_summary` | 总持仓市值、总成本、累计收益、今日盈亏、前 3 大集中度、Top5 持仓与 YTD 收益率 |
 | `list_funds` | 基金列表与持仓明细（含 `navStatus`、`effectiveChangePercent`、`estimateError`、`consecutiveDays`、`drawdownFrom1YHigh`、`priceVsCostPercent`） |
 | `get_fund_detail` | 单只基金详情、阶段涨跌（近 1 周/1 月/3 月/6 月/1 年）、历史净值、定投与近期交易 |
 | `get_market_indices` | A 股、港股、美股及亚太/欧洲主要大盘指数实时行情 |
+| `get_market_sentiment` | A 股市场情绪温度计（0-100 评分）、全市场涨跌广度、涨跌停/封板率、最高连板高度、两市成交额与风格强弱 |
+| `get_capital_flows` | 两市五档资金流向结构、近 N 日主力趋势与连流入天数、南北向资金及行业主力攻防 Top5 |
+| `get_hot_sectors` | 多周期（今日/5日/10日）一级/细分行业与概念热点板块排行（过滤噪音概念，附持仓共振统计） |
 | `get_earnings_history` | 每日收益历史与区间统计（总收益、盈利/亏损天数、胜率、最佳/最差单日） |
 | `get_groups_and_dca` | 分组列表与持仓汇总、自选、待处理交易与定投计划 |
 | `search_funds` | 按代码、名称或拼音搜索公募基金 |
