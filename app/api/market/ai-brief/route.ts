@@ -34,14 +34,25 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { apiKey, baseURL, model } = resolveAiConfig(body);
+    const { apiKey, baseURL, model, disabledBySettings } = resolveAiConfig(body);
+
+    if (disabledBySettings) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'AI_DISABLED',
+          message: '「AI 助手」总开关已关闭，请在「偏好与设置 → AI 助手」中开启后使用'
+        },
+        { status: 400 }
+      );
+    }
 
     if (!apiKey) {
       return NextResponse.json(
         {
           success: false,
           error: 'NO_API_KEY',
-          message: '未配置大模型 API Key，请在「偏好与设置 → AI 大模型」中配置后使用'
+          message: '未配置大模型 API Key，请在「偏好与设置 → AI 助手」中配置后使用'
         },
         { status: 400 }
       );
@@ -74,7 +85,7 @@ export async function POST(request: NextRequest) {
 
     const cacheSig = crypto
       .createHash('sha256')
-      .update(`${overview.tradeDate}|${overview.score}|${model}|${holdingCodes.sort().join(',')}`)
+      .update(`${overview.tradeDate}|${overview.score}|${baseURL}|${model}|${holdingCodes.sort().join(',')}`)
       .digest('hex');
 
     const cachedEntry = briefCache.get(cacheSig);

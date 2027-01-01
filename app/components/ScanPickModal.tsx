@@ -38,7 +38,7 @@ export default function ScanPickModal({
   const [isDragging, setIsDragging] = useState(false);
   const customSettings = useStorageStore((s) => s.customSettings) || {};
   const aiConfig = customSettings.aiConfig || {};
-  const hasAiKey = Boolean(aiConfig.apiKey && aiConfig.apiKey.trim());
+  const hasAiKey = Boolean(aiConfig.enabled !== false && aiConfig.apiKey && aiConfig.apiKey.trim());
 
   // 支持 Ctrl+V / Command+V 剪贴板快速粘贴截图
   useEffect(() => {

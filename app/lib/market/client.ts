@@ -107,6 +107,7 @@ export function fetchSectorDetailClient(params: {
 }
 
 export function fetchMarketAiBriefClient(params: {
+  enabled?: boolean;
   apiKey?: string;
   baseURL?: string;
   model?: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isObject, isString } from 'lodash';
 import { ChevronRight, Flame, Layers, Sparkles } from 'lucide-react';
@@ -53,6 +53,20 @@ export default function MarketTab({ isActive }: MarketTabProps) {
   const [aiBrief, setAiBrief] = useState<MarketAiBriefResponse | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  const savedAiConfig = useStorageStore((s) => s.customSettings?.aiConfig) as Record<string, any> | undefined;
+
+  useEffect(() => {
+    if (!aiError) return;
+    if (
+      isObject(savedAiConfig) &&
+      savedAiConfig.enabled !== false &&
+      isString(savedAiConfig.apiKey) &&
+      savedAiConfig.apiKey.trim()
+    ) {
+      setAiError(null);
+    }
+  }, [aiError, savedAiConfig]);
 
   const holdings = useStorageStore((s) => s.holdings);
   const holdingCodes = useMemo(() => {
@@ -152,11 +166,15 @@ export default function MarketTab({ isActive }: MarketTabProps) {
     setAiError(null);
     try {
       const customAi = useStorageStore.getState().customSettings?.aiConfig as Record<string, any> | undefined;
-      const bodyConfig: { apiKey?: string; baseURL?: string; model?: string } = {};
-      if (isObject(customAi) && customAi.enabled !== false) {
-        if (isString(customAi.apiKey) && customAi.apiKey.trim()) bodyConfig.apiKey = customAi.apiKey.trim();
-        if (isString(customAi.baseURL) && customAi.baseURL.trim()) bodyConfig.baseURL = customAi.baseURL.trim();
-        if (isString(customAi.model) && customAi.model.trim()) bodyConfig.model = customAi.model.trim();
+      const bodyConfig: { enabled?: boolean; apiKey?: string; baseURL?: string; model?: string } = {};
+      if (isObject(customAi)) {
+        if (customAi.enabled === false) {
+          bodyConfig.enabled = false;
+        } else if (isString(customAi.apiKey) && customAi.apiKey.trim()) {
+          bodyConfig.apiKey = customAi.apiKey.trim();
+          if (isString(customAi.baseURL) && customAi.baseURL.trim()) bodyConfig.baseURL = customAi.baseURL.trim();
+          if (isString(customAi.model) && customAi.model.trim()) bodyConfig.model = customAi.model.trim();
+        }
       }
       const brief = await fetchMarketAiBriefClient({
         ...bodyConfig,
@@ -167,7 +185,9 @@ export default function MarketTab({ isActive }: MarketTabProps) {
     } catch (err: any) {
       const msg = err?.message || '生成 AI 盘面简评失败';
       setAiError(msg);
-      if (err?.code === 'NO_API_KEY') {
+      if (err?.code === 'AI_DISABLED') {
+        toast.info('「AI 助手」总开关已关闭，可在设置中一键开启');
+      } else if (err?.code === 'NO_API_KEY') {
         toast.info('尚未配置 AI 大模型密钥，可在设置中一键配置');
       } else {
         toast.error(msg);

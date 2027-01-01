@@ -2180,6 +2180,14 @@ export const parseFundImageWithLLM = async (imageBase64: string): Promise<string
     const token = getStoredToken();
     const customSettings = (storageStore as any)?.getState?.()?.customSettings || {};
     const aiConfig = customSettings.aiConfig || {};
+    if (aiConfig.enabled === false) return null;
+
+    const payload: Record<string, any> = { image: imageBase64 };
+    if (isString(aiConfig.apiKey) && aiConfig.apiKey.trim()) {
+      payload.apiKey = aiConfig.apiKey.trim();
+      if (isString(aiConfig.baseURL) && aiConfig.baseURL.trim()) payload.baseURL = aiConfig.baseURL.trim();
+      if (isString(aiConfig.model) && aiConfig.model.trim()) payload.model = aiConfig.model.trim();
+    }
 
     const res = await fetch('/api/ai/parse', {
       method: 'POST',
@@ -2187,12 +2195,7 @@ export const parseFundImageWithLLM = async (imageBase64: string): Promise<string
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
-      body: JSON.stringify({
-        image: imageBase64,
-        apiKey: aiConfig.apiKey,
-        baseURL: aiConfig.baseURL,
-        model: aiConfig.model
-      })
+      body: JSON.stringify(payload)
     });
 
     if (res.ok) {
@@ -2216,6 +2219,14 @@ export const parseFundTextWithLLM = async (text: string): Promise<string | null>
     const token = getStoredToken();
     const customSettings = (storageStore as any)?.getState?.()?.customSettings || {};
     const aiConfig = customSettings.aiConfig || {};
+    if (aiConfig.enabled === false) return null;
+
+    const payload: Record<string, any> = { text };
+    if (isString(aiConfig.apiKey) && aiConfig.apiKey.trim()) {
+      payload.apiKey = aiConfig.apiKey.trim();
+      if (isString(aiConfig.baseURL) && aiConfig.baseURL.trim()) payload.baseURL = aiConfig.baseURL.trim();
+      if (isString(aiConfig.model) && aiConfig.model.trim()) payload.model = aiConfig.model.trim();
+    }
 
     const res = await fetch('/api/ai/parse', {
       method: 'POST',
@@ -2223,12 +2234,7 @@ export const parseFundTextWithLLM = async (text: string): Promise<string | null>
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
-      body: JSON.stringify({
-        text,
-        apiKey: aiConfig.apiKey,
-        baseURL: aiConfig.baseURL,
-        model: aiConfig.model
-      })
+      body: JSON.stringify(payload)
     });
 
     if (res.ok) {

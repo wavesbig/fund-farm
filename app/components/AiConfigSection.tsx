@@ -134,6 +134,11 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [serverEnvInfo, setServerEnvInfo] = useState<{
+    hasServerKey: boolean;
+    serverBaseURL: string;
+    serverModel: string;
+  }>({ hasServerKey: false, serverBaseURL: '', serverModel: '' });
 
   // 初始化读取配置
   useEffect(() => {
@@ -163,12 +168,45 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
       try {
         const token = getStoredToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-        const res = await fetch('/api/sync?key=customSettings', { headers });
-        if (!res.ok) return;
-        const json = await res.json();
-        const dbCustomSettings = json?.value;
-        const dbAi = dbCustomSettings?.aiConfig as Record<string, any> | undefined;
-        applyLoaded(dbAi);
+        const [syncRes, envRes] = await Promise.all([
+          fetch('/api/sync?key=customSettings', { headers }).catch(() => null),
+          fetch('/api/ai/parse', { headers }).catch(() => null)
+        ]);
+
+        if (syncRes && syncRes.ok) {
+          const json = await syncRes.json().catch(() => null);
+          const dbCustomSettings = json?.value;
+          const dbAi = dbCustomSettings?.aiConfig as Record<string, any> | undefined;
+          if (dbAi && isObject(dbAi)) {
+            applyLoaded(dbAi);
+            // 将 SQLite 最新 aiConfig 同步回全局 storageStore，确保行情页 AI 简评与截图识别即时共用
+            const currentStore = useStorageStore.getState().customSettings || {};
+            const curAi = currentStore.aiConfig as Record<string, any> | undefined;
+            if (
+              !curAi ||
+              curAi.apiKey !== dbAi.apiKey ||
+              curAi.baseURL !== dbAi.baseURL ||
+              curAi.model !== dbAi.model ||
+              curAi.enabled !== dbAi.enabled
+            ) {
+              useStorageStore.getState().setCustomSettings({
+                ...currentStore,
+                aiConfig: dbAi
+              });
+            }
+          }
+        }
+
+        if (envRes && envRes.ok) {
+          const envJson = await envRes.json().catch(() => null);
+          if (envJson?.success) {
+            setServerEnvInfo({
+              hasServerKey: Boolean(envJson.hasServerKey),
+              serverBaseURL: isString(envJson.serverBaseURL) ? envJson.serverBaseURL : '',
+              serverModel: isString(envJson.serverModel) ? envJson.serverModel : ''
+            });
+          }
+        }
       } catch {
         // ignore
       }
@@ -223,7 +261,8 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
    * 通过 API Key 和 Base URL 拉取可用模型列表
    */
   const handleFetchModels = async () => {
-    if (!apiKey.trim()) {
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey && !serverEnvInfo.hasServerKey) {
       const msg = '请先填写 API Key';
       setTestResult({ success: false, message: msg });
       sonnerToast.error(msg);
@@ -236,17 +275,16 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
 
     try {
       const token = getStoredToken();
+      const reqBody = trimmedKey
+        ? { action: 'models', apiKey: trimmedKey, baseURL: baseURL.trim() }
+        : { action: 'models' };
       const res = await fetch('/api/ai/parse', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({
-          action: 'models',
-          apiKey: apiKey.trim(),
-          baseURL: baseURL.trim()
-        })
+        body: JSON.stringify(reqBody)
       });
 
       const data = await res.json().catch(() => ({}));
@@ -297,7 +335,8 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
    * 连通性测试
    */
   const handleTestConnection = async () => {
-    if (!apiKey.trim()) {
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey && !serverEnvInfo.hasServerKey) {
       const msg = '请先填写 API Key';
       setTestResult({ success: false, message: msg });
       sonnerToast.error(msg);
@@ -309,18 +348,16 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
 
     try {
       const token = getStoredToken();
+      const reqBody = trimmedKey
+        ? { test: true, apiKey: trimmedKey, baseURL: baseURL.trim(), model: model.trim() }
+        : { test: true };
       const res = await fetch('/api/ai/parse', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({
-          test: true,
-          apiKey: apiKey.trim(),
-          baseURL: baseURL.trim(),
-          model: model.trim()
-        })
+        body: JSON.stringify(reqBody)
       });
 
       const data = await res.json().catch(() => ({}));
@@ -434,13 +471,19 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
             className={cn(
               'text-[11px] px-2 py-0 h-5 font-medium rounded-full border shrink-0',
               enabled
-                ? apiKey.trim()
+                ? apiKey.trim() || serverEnvInfo.hasServerKey
                   ? 'bg-[var(--down-soft)] text-[var(--success)] border-[var(--down-border)]'
                   : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
                 : 'bg-muted/30 text-muted-foreground border-border'
             )}
           >
-            {enabled ? (apiKey.trim() ? '已就绪' : '待配置 Key') : '未启用'}
+            {enabled
+              ? apiKey.trim()
+                ? '已就绪'
+                : serverEnvInfo.hasServerKey
+                  ? '环境变量已就绪'
+                  : '待配置 Key'
+              : '未启用'}
           </Badge>
         </div>
         <Switch
@@ -542,6 +585,12 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
               {showKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
+          {!apiKey.trim() && serverEnvInfo.hasServerKey && (
+            <p className="text-[11px] text-muted-foreground">
+              已检测到服务端环境变量配置（{serverEnvInfo.serverModel || '默认模型'}），留空即可供持仓识别与行情 AI
+              简评共用；填写自定义密钥将覆盖环境变量。
+            </p>
+          )}
         </div>
 
         {/* 接口地址 */}
@@ -586,7 +635,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
               variant="ghost"
               size="sm"
               onClick={handleFetchModels}
-              disabled={fetchingModels || !apiKey.trim()}
+              disabled={fetchingModels || (!apiKey.trim() && !serverEnvInfo.hasServerKey)}
               className="h-6 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
             >
               <RefreshCw className={cn('size-3', fetchingModels && 'animate-spin')} />
@@ -696,7 +745,7 @@ const AiConfigSection = forwardRef<AiConfigSectionRef, AiConfigSectionProps>(fun
                     variant="outline"
                     size="sm"
                     onClick={handleTestConnection}
-                    disabled={!enabled || testing || !apiKey.trim()}
+                    disabled={!enabled || testing || (!apiKey.trim() && !serverEnvInfo.hasServerKey)}
                     className={cn(
                       'h-9 px-3.5 text-xs font-medium gap-1.5 rounded-lg border-border hover:border-[var(--primary-border)] transition-colors cursor-pointer',
                       testResult?.success && 'border-[var(--down-border)] text-[var(--success)] bg-[var(--down-soft)]'

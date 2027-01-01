@@ -260,7 +260,7 @@ export function useScanImport({
 
     const customSettings = useStorageStore.getState().customSettings || {};
     const aiConfig = customSettings.aiConfig || {};
-    const hasAiKey = Boolean(aiConfig.apiKey && aiConfig.apiKey.trim());
+    const hasAiKey = Boolean(aiConfig.enabled !== false && aiConfig.apiKey && aiConfig.apiKey.trim());
 
     for (let i = 0; i < texts.length; i++) {
       if (abortScanRef.current) break;
@@ -364,7 +364,7 @@ export function useScanImport({
 
     const customSettings = useStorageStore.getState().customSettings || {};
     const aiConfig = customSettings.aiConfig || {};
-    const hasAiKey = Boolean(aiConfig.apiKey && aiConfig.apiKey.trim());
+    const hasAiKey = Boolean(aiConfig.enabled !== false && aiConfig.apiKey && aiConfig.apiKey.trim());
 
     // === 第一级：若配置了大模型，优先尝试 AI 多模态视觉直读 (Vision 直接读图，0 噪点、0 错别字) ===
     let visionSucceeded = false;
