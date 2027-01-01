@@ -37,6 +37,7 @@ export interface NavbarProps {
   theme: string;
   handleThemeToggle: () => void;
   userAvatar?: string | null;
+  onLogoClick?: () => void;
 }
 
 export const Navbar = memo(function Navbar({
@@ -62,7 +63,8 @@ export const Navbar = memo(function Navbar({
   fundsLength,
   theme,
   handleThemeToggle,
-  userAvatar
+  userAvatar,
+  onLogoClick
 }: NavbarProps) {
   return (
     <header className="navbar" ref={navbarRef}>
@@ -73,7 +75,20 @@ export const Navbar = memo(function Navbar({
         }}
       >
         {/* 1. 品牌 Logo 与 SQLite 本地同步指示 */}
-        <BrandLogo isSyncing={isSyncing} />
+        <div className="navbar-brand-slot flex items-center shrink-0">
+          {onLogoClick ? (
+            <button
+              type="button"
+              onClick={onLogoClick}
+              className="inline-flex items-center bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              aria-label="返回养基场首页"
+            >
+              <BrandLogo isSyncing={isSyncing} />
+            </button>
+          ) : (
+            <BrandLogo isSyncing={isSyncing} />
+          )}
+        </div>
 
         {/* 2. 基金搜索与快速添加区域（高度恒定锁定，绝不被选中的标签挤压跳变） */}
         <div className="navbar-add-fund" role="region" aria-label="添加基金">

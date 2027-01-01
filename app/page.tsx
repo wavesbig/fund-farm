@@ -3914,6 +3914,7 @@ export default function HomePage() {
               fundsLength={funds.length}
               theme={theme}
               handleThemeToggle={handleThemeToggle}
+              onLogoClick={() => setMainTab('home')}
             />
           </>
         ) : null

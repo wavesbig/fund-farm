@@ -141,7 +141,8 @@ export const FilterBar = memo(function FilterBar({
           className="tabs-scroll-wrapper"
           style={{
             position: 'relative',
-            flex: 1,
+            flex: '0 1 auto',
+            maxWidth: '100%',
             minWidth: 0,
             paddingLeft: !showGroupDropdown && !isMobile && hasTabOverflow ? 32 : 0,
             paddingRight: !showGroupDropdown && !isMobile && hasTabOverflow ? 32 : 0
@@ -193,7 +194,7 @@ export const FilterBar = memo(function FilterBar({
                   className={`tab ${currentTab === SUMMARY_TAB_ID ? 'active' : ''}`}
                   onClick={() => handleTabClick(SUMMARY_TAB_ID)}
                 >
-                  汇总
+                  <span>汇总</span>
                 </button>
               )}
               <button
@@ -202,7 +203,8 @@ export const FilterBar = memo(function FilterBar({
                 className={`tab ${currentTab === 'all' ? 'active' : ''}`}
                 onClick={() => handleTabClick('all')}
               >
-                全部 ({fundsCount})
+                <span>全部</span>
+                <span className="tab-count">{fundsCount}</span>
               </button>
               {!showGroupDropdown &&
                 groups.map((g) => {
@@ -216,29 +218,27 @@ export const FilterBar = memo(function FilterBar({
                       className={`tab ${currentTab === g.id ? 'active' : ''}`}
                       onClick={() => handleTabClick(g.id)}
                     >
-                      {label} ({count})
+                      <span>{label}</span>
+                      <span className="tab-count">{count}</span>
                     </button>
                   );
                 })}
               {showGroupDropdown && (
-                <div key="group-dropdown" style={{ minWidth: isMobile ? 170 : 210, maxWidth: isMobile ? 230 : 300 }}>
+                <div key="group-dropdown" style={{ minWidth: isMobile ? 160 : 196, maxWidth: isMobile ? 220 : 280 }}>
                   <Select
                     value={isGroupDropdownTabActive ? currentTab : ''}
                     onValueChange={(value) => handleTabClick(value)}
                   >
                     <SelectTrigger
                       className={cn(
-                        'h-4 py-0 text-sm shadow-none',
+                        'h-7 py-0 text-[13px] shadow-none rounded-[6px]',
                         isGroupDropdownTabActive && 'border-primary/70 text-primary ring-1 ring-primary/25'
                       )}
                       style={{
                         background: isGroupDropdownTabActive
                           ? 'color-mix(in srgb, var(--primary) 12%, var(--card-bg))'
                           : 'var(--card-bg)',
-                        boxShadow: isGroupDropdownTabActive
-                          ? '0 0 0 1px rgba(255, 255, 255, 0.05), 0 4px 14px color-mix(in srgb, var(--primary) 20%, transparent)'
-                          : undefined,
-                        height: 32
+                        height: 28
                       }}
                       aria-label="选择分组"
                     >
@@ -248,7 +248,7 @@ export const FilterBar = memo(function FilterBar({
                       position="popper"
                       align="start"
                       style={{
-                        width: isMobile ? 230 : 300
+                        width: isMobile ? 220 : 280
                       }}
                     >
                       <SelectGroup>
@@ -267,41 +267,43 @@ export const FilterBar = memo(function FilterBar({
                   </Select>
                 </div>
               )}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    className="toolbar-icon-btn"
-                    onClick={() => setGroupModalOpen(true)}
-                    aria-label="新增分组"
-                  >
-                    <Plus className="size-3.5" strokeWidth={2} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>新增分组</p>
-                </TooltipContent>
-              </Tooltip>
             </div>
           </div>
         </div>
-        {groups.length > 0 && (
+        <div className="tabs-actions-group">
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 className="toolbar-icon-btn"
-                onClick={() => setGroupManageOpen(true)}
-                aria-label="管理分组"
+                onClick={() => setGroupModalOpen(true)}
+                aria-label="新增分组"
               >
-                <SlidersHorizontal className="size-3.5" strokeWidth={1.8} />
+                <Plus className="size-3.5" strokeWidth={2} />
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>管理分组</p>
+              <p>新增分组</p>
             </TooltipContent>
           </Tooltip>
-        )}
+          {groups.length > 0 && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="toolbar-icon-btn"
+                  onClick={() => setGroupManageOpen(true)}
+                  aria-label="管理分组"
+                >
+                  <SlidersHorizontal className="size-3.5" strokeWidth={1.8} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>管理分组</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       <div
@@ -374,8 +376,8 @@ export const FilterBar = memo(function FilterBar({
                   size="sm"
                   aria-label={'排序，当前' + activeSortLabel}
                   className={cn(
-                    'h-8 px-2.5 gap-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer select-none',
-                    'bg-[rgba(255,255,255,0.07)] hover:bg-[rgba(255,255,255,0.12)] border-[rgba(255,255,255,0.08)] [data-theme=light]:bg-[rgba(0,0,0,0.05)] [data-theme=light]:border-[rgba(0,0,0,0.04)] text-foreground shadow-xs',
+                    'h-[36px] px-3 gap-1.5 text-[13px] font-medium rounded-lg transition-colors cursor-pointer select-none',
+                    'bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] border-[rgba(255,255,255,0.08)] [data-theme=light]:bg-[rgba(0,0,0,0.045)] [data-theme=light]:border-[rgba(0,0,0,0.06)] text-foreground shadow-none',
                     isSorted && 'border-primary/40 text-primary bg-primary/10 hover:bg-primary/15'
                   )}
                 >
