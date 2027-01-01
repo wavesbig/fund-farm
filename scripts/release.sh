@@ -123,14 +123,17 @@ release_committed=1
 git tag -a "$tag" -m "Release $tag"
 
 printf '==> 发布 %s：多架构 Docker 构建并推送\n' "$tag"
-docker info >/dev/null
-docker buildx build \
-  ${BUILDX_BUILDER:+--builder "$BUILDX_BUILDER"} \
-  --platform linux/amd64,linux/arm64 \
-  -t "$image:$next_version" \
-  -t "$image:latest" \
-  --push \
-  .
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker buildx build \
+    ${BUILDX_BUILDER:+--builder "$BUILDX_BUILDER"} \
+    --platform linux/amd64,linux/arm64 \
+    -t "$image:$next_version" \
+    -t "$image:latest" \
+    --push \
+    .
+else
+  printf '==> 本机未检测到可用 Docker，跳过本地推镜像（推送 %s 标签后将由 GitHub Actions 自动构建并发布多架构 GHCR 镜像）\n' "$tag"
+fi
 
 printf '==> 发布 %s：推送 Git\n' "$tag"
 git push origin main "$tag"
