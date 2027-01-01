@@ -7,15 +7,15 @@
 <h1 align="center">养基场 (FundFarm)</h1>
 
 <p align="center">
-  <strong>极简、优雅、高颜值的全栈个人基金估值追踪与智能资产管理面板</strong>
+  <strong>克制、专业、高颜值的全栈个人基金估值追踪、行情洞察与智能资产管理面板</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/wavesbig/fund-farm/releases"><img src="https://img.shields.io/github/v/release/wavesbig/fund-farm?color=blue&label=Release" alt="Release" /></a>
   <a href="https://github.com/wavesbig/fund-farm/pkgs/container/fund-farm"><img src="https://img.shields.io/badge/GHCR-Docker%20Image-2496ed?logo=docker&logoColor=white" alt="Docker Image" /></a>
-  <img src="https://img.shields.io/badge/Next.js-16.1-black?logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/Next.js-16.4-black?logo=next.js" alt="Next.js" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0-339933?logo=node.js&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/UI-shadcn%2Fui-000000?logo=shadcnui&logoColor=white" alt="shadcn/ui" />
   <a href="https://linux.do/"><img src="https://img.shields.io/badge/LINUX%20DO-Community-blue?logo=linux&logoColor=white" alt="LINUX DO" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-green.svg" alt="License" /></a>
@@ -25,16 +25,16 @@
 
 ## 📖 项目简介
 
-**养基场 (FundFarm)** 是一款专为基民打造的自托管基金估值与持仓看板。基于 **Next.js 16 (App Router)**、**Node 22 原生 SQLite** 与 **Tailwind CSS v4 + shadcn/ui** 全栈打造，采用极致的拟态玻璃（Glassmorphism）与等宽排版设计。
+**养基场 (FundFarm)** 是一款专为基民打造的自托管基金估值与行情洞察看板。基于 **Next.js 16 (App Router)**、**Node 22 原生 SQLite** 与 **Tailwind CSS v4 + shadcn/ui** 全栈打造，采用中性炭黑 / 洁净浅灰克制金融语义色板与等宽数字排版。
 
-摆脱臃肿与广告，直连金融行情数据源，提供秒级盘中估值、重仓股穿透、板块指数映射联动、AI 截图自动识别持仓，以及私密防窥锁屏保护。
+摆脱臃肿与广告，直连金融行情数据源，提供秒级盘中估值、重仓股穿透、**A 股市场情绪温度计、五档资金走向分析、多周期热点板块与持仓共振**、AI 截图识别与盘面简评、只读 MCP 接入，以及私密防窥锁屏保护。
 
 ---
 
 ## 📸 界面预览
 
-### PC 桌面端 · 全功能资产全景视图
-> 玻璃拟态卡片与多列表格切换，实时盘中走势、大盘折叠看板与持仓收益盈亏洞察。
+### PC 桌面端 · 资产全景与持仓看板
+> 全新居中对称顶栏与常驻左侧导航，克制金融语义色板与清晰高亮层次；支持卡片 / 表格视图切换、隐私金额一键脱敏与实时估值盈亏洞察。
 
 <p align="center">
   <img src="./doc/pc-demo-01.png" alt="PC 端主界面" width="96%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
@@ -42,17 +42,26 @@
 
 ---
 
-### 系统设置 · 偏好与 AI 大模型配置中心
-> 支持深浅主题切换、自选分组管理，支持接入 OpenAI / DeepSeek 等大语言模型进行持仓智能提取。
+### 行情洞察中心 · 市场情绪、资金走向与热点板块
+> 一屏洞察 A 股情绪温度计（0-100）、主力/超大单/散户五档资金博弈、南北向资金与行业攻防榜、多周期热点板块及持仓共振；全指标配备通俗人话解释，点击板块可穿透查看场外基金与场内 ETF 实时估值并一键加自选，支持 AI 盘面简评。
 
 <p align="center">
-  <img src="./doc/pc-demo-02.png" alt="PC 端系统偏好设置与大模型中心" width="96%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
+  <img src="./doc/pc-demo-market.png" alt="行情洞察中心：市场情绪、资金走向与热点板块" width="96%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
+</p>
+
+---
+
+### 偏好与设置 · 主流双栏即时保存配置中心
+> 去除繁琐全局页脚，常规偏好修改即时自动落盘至 SQLite；内置独立的 AI 大模型配置、MCP 只读密钥管理与 JSON 备份恢复面板。
+
+<p align="center">
+  <img src="./doc/pc-demo-02.png" alt="PC 端偏好与设置中心" width="96%" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
 </p>
 
 ---
 
 ### 移动端适配 · 流式触控体验
-> 针对 iPhone 与主流手机端视口深度打磨，支持滑动操作、触控菜单，打造媲美原生 App 的流畅体验。
+> 针对 iPhone 与主流手机端视口深度打磨，支持底部抽屉、手势操作与弹性字号，打造媲美原生 App 的流畅体验。
 
 <p align="center">
   <img src="./doc/mobile-demo-01.png" alt="移动端自适应界面" width="380" style="border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.12);" />
@@ -63,13 +72,16 @@
 ## ✨ 核心特性
 
 - ⚡ **实时盘中估值**：输入 6 位基金代码，实时跟踪单位净值、盘中估算净值、估算涨跌幅及分时走势图。
+- 🌡️ **市场情绪温度计**：聚合沪深涨跌广度、涨停/跌停与封板率、全市场成交额与大中小盘风格强弱，量化 0-100 情绪温度与人话解读。
+- 💰 **资金走向分析**：穿透沪深五档主力（超大单/大单）与中单/小单博弈结构、近 5 日/10 日主力净流入占比趋势、南北向资金动态及行业主力攻防 Top 榜。
+- 🔥 **多周期热点板块与基金联动**：支持今日 / 近 5 日 / 近 10 日多周期行业与概念热点排行（自动过滤噪音标签、支持东财限流自动回退新浪财经），标注持仓共振并穿透查看关联场外基金 / 场内 ETF 实时估值。
 - 🔍 **重仓股穿透追踪**：自动获取前 10 大重仓股票持仓占比，毫秒级追踪重仓股盘中最新行情。
-- 🌐 **板块与指数关联**：内置收录 6,000+ 基金与基准指数映射，一键穿透展示对应板块（如纳斯达克100、沪深300等）即时行情。
 - 💾 **Node 22 原生 SQLite 持久化**：采用 Node 22 内置 `node:sqlite`（`./data/fund.db`）结合前端 `localStorage` 双轨同步架构，数据毫秒级自动落盘，多端无缝协同。
-- 🤖 **AI 截图智能提取**：支持本地 Tesseract.js 离线 OCR，同时原生兼容 OpenAI / DeepSeek / 硅基流动等 LLM 接口，上传支付宝/天天基金持仓截图一键自动导入。
-- 🔒 **隐私访问与防窥锁屏**：支持设定独立访问密码与自动/手动锁屏，未授权请求全链路 401 拦截，彻底保障财务隐私。
-- 📊 **收益日历与复盘明细**：精确记录持有份额与持仓成本，提供历史收益日历、累计买卖交易流水与定投计划管理。
-- 🎨 **现代化 Design System**：基于 Tailwind CSS v4 与 shadcn/ui 组件库全量重构，纯矢量品牌资产，支持 Safari 缩放防抖与暗色模式。
+- 🤖 **AI 持仓识别与盘面简评**：支持本地 Tesseract.js 离线 OCR，同时原生兼容 DeepSeek / 硅基流动 / 通义千问 / OpenAI / 本地 Ollama，支持持仓截图一键导入与行情页 AI 盘面简评。
+- 🔌 **只读 MCP 监控接入**：内置 `/api/mcp` Streamable HTTP 服务与系统内 API Key 权限管理，可直接接入 Muse、Cursor、Claude 等 AI 客户端获取养基日报与行情洞察。
+- 🔒 **隐私访问与防窥锁屏**：支持设定独立访问密码、首页金额一键脱敏与自动/手动锁屏，未授权请求全链路 401 拦截。
+- 📊 **收益日历与复盘明细**：精确记录持有份额与持仓成本，提供按日/周/月/年的收益日历、累计买卖交易流水与定投计划管理。
+- 🎨 **克制金融设计系统**：基于 Tailwind CSS v4 与 shadcn/ui 全量打磨，统一暗/亮双色金融语义令牌（WCAG AA/AAA 对比度）、常驻左侧导航与双栏自动保存设置中心。
 
 ---
 
@@ -77,7 +89,7 @@
 
 ### 方式一：直接拉取 GHCR 镜像（强烈推荐，无需源码编译）
 
-官方镜像现已发布至 GitHub Container Registry（GHCR），支持 `linux/amd64` 与 `linux/arm64` 双架构：
+官方镜像已发布至 GitHub Container Registry（GHCR），支持 `linux/amd64` 与 `linux/arm64` 双架构（每次发版自动通过 GitHub Actions 构建推送）：
 
 ```bash
 # 1. 创建工作目录
@@ -111,15 +123,15 @@ docker compose up -d --build
 
 ## ⚙️ 环境变量与配置说明
 
-所有配置均提供友好的默认值（可选）。您可以通过在根目录下创建 `.env.local` 传入环境变量，亦可直接在网页端的**系统设置**中随时可视化修改：
+所有配置均提供友好的默认值（可选）。您可以通过在根目录下创建 `.env.local` 传入环境变量，亦可直接在网页端的**偏好与设置**中随时可视化修改：
 
 | 环境变量 | 类型 | 默认值 | 说明 |
 | :--- | :---: | :---: | :--- |
 | `APP_USERNAME` | 可选 | `admin` | 默认管理员账号名（Docker 部署时若配合 `APP_PASSWORD` 可直接跳过首次引导设置） |
 | `APP_PASSWORD` | 可选 | 无 | 强制设定的访问密码（可在 Docker 部署或未设置密码时作为初始管理员密码） |
-| `MCP_API_KEY` | 可选 | 无 | MCP 只读监控接口（`/api/mcp`）专用鉴权密钥（未设置时仍可使用登录 Session Token） |
-| `OPENAI_API_KEY` | 可选 | 无 | 大模型 API Key（用于 AI 智能解析持仓截图） |
-| `OPENAI_BASE_URL` | 可选 | `https://api.deepseek.com/v1` | 兼容服务商 Base URL（支持 DeepSeek / 硅基流动 / OpenAI 等） |
+| `MCP_API_KEY` | 可选 | 无 | MCP 只读监控接口（`/api/mcp`）专用鉴权密钥（未设置时仍可使用系统内生成的密钥或登录 Session Token） |
+| `OPENAI_API_KEY` | 可选 | 无 | 大模型 API Key（用于持仓截图智能识别与行情页 AI 盘面简评） |
+| `OPENAI_BASE_URL` | 可选 | `https://api.deepseek.com/v1` | 兼容服务商 Base URL（支持 DeepSeek / 硅基流动 / 通义千问 / OpenAI / Ollama 等） |
 | `OPENAI_MODEL` | 可选 | `deepseek-chat` | 调用的 LLM 模型标识名称 |
 | `NEXT_PUBLIC_GITHUB_LATEST_RELEASE_URL` | 可选 | 官方 Release URL | 用于面板内自动检查 GitHub 最新版本的接口 |
 
@@ -225,14 +237,14 @@ npm run build         # 构建 Next.js 生产产物
 npm run start         # 启动 Next.js 生产服务器
 npm run type-check    # 执行 TypeScript 静态类型检查
 npm run lint          # 执行 ESLint 代码规范检查
-npm run release patch # 一键自动化发版（升级版本、构建多架构 Docker 镜像并推送至 GHCR）
+npm run release minor # 一键自动化发版（升版本、同步日志、生产构建、推 Tag 触发 GHCR 多架构镜像发布与 GitHub Release）
 ```
 
 ---
 
 ## 📝 免责声明
 
-本项目所有基金与股票金融行情数据均来源于天天基金、东方财富、腾讯财经等公开 API 接口，仅供个人技术研究、数据分析与个人理财学习参考，不构成任何投资建议或交易凭据。
+本项目所有基金与股票金融行情数据均来源于天天基金、东方财富、腾讯财经、新浪财经等公开 API 接口，仅供个人技术研究、数据分析与个人理财学习参考，不构成任何投资建议或交易凭据。
 
 ---
 
