@@ -88,6 +88,40 @@ export const CHANGE_TYPE_CONFIG: Record<
 
 export const BUILTIN_RELEASES: ReleaseLog[] = [
   {
+    id: 'v1.1.1',
+    tagName: 'v1.1.1',
+    version: '1.1.1',
+    title: 'v1.1.1 版本更新',
+    publishedAt: '2027-01-01',
+    htmlUrl: 'https://github.com/wavesbig/fund-farm/releases/tag/v1.1.1',
+    items: [
+      {
+        id: 'v1.1.1-0',
+        type: 'fix',
+        scope: 'ai',
+        description:
+          '统一设置页 AI 助手、行情盘面简评与持仓截图识别的 `customSettings.aiConfig` 同步链路，服务端 `resolveAiConfig` 补齐 SQLite 持久化回退与成套来源解析（避免空 Key 默认地址污染环境变量配置）',
+        raw: 'fix(ai): 统一设置页 AI 助手、行情盘面简评与持仓截图识别的 `customSettings.aiConfig` 同步链路，服务端 `resolveAiConfig` 补齐 SQLite 持久化回退与成套来源解析（避免空 Key 默认地址污染环境变量配置）'
+      },
+      {
+        id: 'v1.1.1-1',
+        type: 'fix',
+        scope: 'ai',
+        description:
+          '设置页 AI 助手新增服务端环境变量就绪状态探测与一键测试，总开关关闭时明确提示并在保存新配置后自动清除行情页旧报错',
+        raw: 'fix(ai): 设置页 AI 助手新增服务端环境变量就绪状态探测与一键测试，总开关关闭时明确提示并在保存新配置后自动清除行情页旧报错'
+      },
+      {
+        id: 'v1.1.1-2',
+        type: 'ci',
+        scope: 'docker',
+        description:
+          '优化 GHCR 多架构镜像发布为原生 `linux/amd64` + `linux/arm64` 并行构建与 Manifest 合并，构建耗时缩短至约 5 分钟',
+        raw: 'ci(docker): 优化 GHCR 多架构镜像发布为原生 `linux/amd64` + `linux/arm64` 并行构建与 Manifest 合并，构建耗时缩短至约 5 分钟'
+      }
+    ]
+  },
+  {
     id: 'v1.1.0',
     tagName: 'v1.1.0',
     version: '1.1.0',
