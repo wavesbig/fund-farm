@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const forceRefresh = sp.get('force') === '1';
 
     const rawLimit = Number(sp.get('limit') || '30');
-    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(260, Math.floor(rawLimit))) : 30;
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(600, Math.floor(rawLimit))) : 30;
 
     const data = await getHotSectors({
       type,

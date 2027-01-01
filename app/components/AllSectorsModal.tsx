@@ -73,7 +73,7 @@ export default function AllSectorsModal({ onClose }: AllSectorsModalProps) {
         sort: sectorSort,
         order: sectorSortOrder,
         filterNoise,
-        limit: 260,
+        limit: 600,
         holdingCodes
       }),
     staleTime: 45 * 1000

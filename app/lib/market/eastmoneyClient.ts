@@ -113,8 +113,8 @@ export async function fetchMarketBreadthAndFlow(): Promise<BreadthAndFlowRaw> {
   const bjAmount = toNum(bj?.f6) ?? 0;
   const totalAmount = shAmount + szAmount + bjAmount;
 
-  // 两市主力五档资金（沪+深，含北证时如有值一并计入）
-  const flowNodes = [sh, sz, bj].filter(Boolean);
+  // 两市主力五档资金严格取沪+深守恒口径（与 fflow 分时/日线口径 100% 对齐，避免北证50成分股非守恒资金混入）
+  const flowNodes = [sh, sz].filter(Boolean);
   let mainNetInflow = 0;
   let superLargeNetInflow = 0;
   let largeNetInflow = 0;
@@ -127,7 +127,8 @@ export async function fetchMarketBreadthAndFlow(): Promise<BreadthAndFlowRaw> {
     mediumNetInflow += toNum(node.f78) ?? 0;
     smallNetInflow += toNum(node.f84) ?? 0;
   }
-  const mainNetRatio = totalAmount > 0 ? roundNum((mainNetInflow / totalAmount) * 100, 2) : 0;
+  const shSzTurnover = shAmount + szAmount;
+  const mainNetRatio = shSzTurnover > 0 ? roundNum((mainNetInflow / shSzTurnover) * 100, 2) : 0;
 
   const verdict = buildCapitalFlowVerdict({
     mainNetInflow,
@@ -379,7 +380,8 @@ export async function fetchCrossBorderFlow(totalMarketTurnover?: number): Promis
 }
 
 /**
- * 6. 拉取东财行业/概念板块列表（含今日 / 5日 / 10日涨跌幅与主力净流入）
+ * 6. 拉取东财行业/概念板块全量列表（含今日 / 5日 / 10日涨跌幅与主力净流入）
+ * 注意：东方财富 clist/get 单页硬上限为 100 条，因此按 total 自动并行分页拉齐全量，避免热门概念/细分行业被截断
  */
 export async function fetchSectorListRaw(
   category: SectorCategory,
@@ -390,29 +392,47 @@ export async function fetchSectorListRaw(
     industry_l2: 'm:90+t:2+s:4',
     concept: 'm:90+t:3+f:!50'
   };
-  const pageSizeMap: Record<SectorCategory, number> = {
-    industry_l1: 50,
-    industry_l2: 160,
-    concept: 260
+  const maxPagesMap: Record<SectorCategory, number> = {
+    industry_l1: 1,
+    industry_l2: 2,
+    concept: 7
   };
 
   const fs = fsMap[category];
-  const pz = pageSizeMap[category];
+  const pageSize = 100;
+  const maxPages = maxPagesMap[category];
   const fields = 'f12,f14,f3,f6,f8,f62,f184,f109,f160,f164,f165,f174,f175,f104,f105,f128,f140,f136';
-  const query = `/api/qt/clist/get?pn=1&pz=${pz}&po=1&np=1&fltt=2&invt=2&fid=f62&fs=${encodeURIComponent(fs)}&fields=${fields}`;
 
-  const json = await fetchJsonWithFallback(
-    `https://push2.eastmoney.com${query}`,
-    `https://push2delay.eastmoney.com${query}`
-  );
-  const diff: any[] = isArray(json?.data?.diff) ? json.data.diff : [];
+  const fetchPage = async (pageNum: number) => {
+    const query = `/api/qt/clist/get?pn=${pageNum}&pz=${pageSize}&po=1&np=1&fltt=2&invt=2&fid=f62&fs=${encodeURIComponent(fs)}&fields=${fields}`;
+    return fetchJsonWithFallback(`https://push2.eastmoney.com${query}`, `https://push2delay.eastmoney.com${query}`);
+  };
+
+  const firstPage = await fetchPage(1);
+  const firstDiff: any[] = isArray(firstPage?.data?.diff) ? firstPage.data.diff : [];
+  const totalCount = toNum(firstPage?.data?.total) ?? firstDiff.length;
+  const totalPages = Math.min(maxPages, Math.max(1, Math.ceil(totalCount / pageSize)));
+
+  const allRows: any[] = [...firstDiff];
+  if (totalPages > 1) {
+    const restPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
+    const settled = await Promise.allSettled(restPages.map((pn) => fetchPage(pn)));
+    for (const res of settled) {
+      if (res.status === 'fulfilled' && isArray(res.value?.data?.diff)) {
+        allRows.push(...res.value.data.diff);
+      }
+    }
+  }
+
   const shouldFilterNoise = category === 'concept' && options.filterNoise !== false;
-
+  const seenCodes = new Set<string>();
   const items: Omit<HotSectorItem, 'hotScore' | 'limitUpCount'>[] = [];
-  for (const row of diff) {
+
+  for (const row of allRows) {
     const code = isString(row?.f12) ? row.f12.trim() : '';
     const rawName = isString(row?.f14) ? row.f14.trim() : '';
-    if (!code || !rawName) continue;
+    if (!code || !rawName || seenCodes.has(code)) continue;
+    seenCodes.add(code);
     if (shouldFilterNoise && isNoiseConceptName(rawName)) continue;
 
     const cleanName = normalizeSectorName(rawName) || rawName;
@@ -450,11 +470,12 @@ export async function fetchSectorListRaw(
 }
 
 /**
- * 7. 拉取上证/深证近 6 日成交额日线（用于计算今日全A成交额相对5日均量变化）
+ * 7. 拉取沪深两市近 N 日每日成交额映射（既用于算 5 日均量，也用于修正历史日线主力净占比分母）
  */
-export async function fetchRecentMarketAvgTurnover5d(excludeTradeDate?: string): Promise<number | null> {
+export async function fetchRecentMarketDailyTurnoverMap(limit = 25): Promise<Map<string, number>> {
+  const safeLimit = Math.max(8, Math.min(35, Math.floor(limit)));
   const fetchIndexHistory = async (secid: string): Promise<Array<{ date: string; amount: number }>> => {
-    const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3&fields2=f51,f57&klt=101&fqt=0&end=20500101&lmt=8`;
+    const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3&fields2=f51,f57&klt=101&fqt=0&end=20500101&lmt=${safeLimit}`;
     const json = await fetchJsonWithFallback(url);
     const klines: unknown[] = isArray(json?.data?.klines) ? json.data.klines : [];
     return klines
@@ -476,13 +497,5 @@ export async function fetchRecentMarketAvgTurnover5d(excludeTradeDate?: string):
   for (const item of szList) {
     byDate.set(item.date, (byDate.get(item.date) || 0) + item.amount);
   }
-
-  const dates = Array.from(byDate.keys())
-    .filter((d) => !excludeTradeDate || d < excludeTradeDate)
-    .sort()
-    .slice(-5);
-
-  if (dates.length === 0) return null;
-  const total = dates.reduce((acc, d) => acc + (byDate.get(d) || 0), 0);
-  return total / dates.length;
+  return byDate;
 }

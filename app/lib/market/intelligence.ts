@@ -10,7 +10,7 @@ import {
   fetchMarketBreadthAndFlow,
   fetchMarketFlowDailyHistory,
   fetchMarketFlowIntraday,
-  fetchRecentMarketAvgTurnover5d,
+  fetchRecentMarketDailyTurnoverMap,
   fetchSectorListRaw,
   type BreadthAndFlowRaw,
   type IntradayFlowRaw,
@@ -221,17 +221,63 @@ async function fetchCoreMarketBundle(forceRefresh = false): Promise<CoreMarketBu
         };
       }
 
-      // 第二波并行：涨跌停/炸板池（依赖 tradeDate） + 近5日均量
-      const [limitRes, avgTurnoverRes] = await Promise.allSettled([
+      // 第二波并行：涨跌停/炸板池（依赖 tradeDate） + 近 25 日沪深成交额（算 5 日均量 + 修正历史主力净占比分母）
+      const [limitRes, turnoverMapRes] = await Promise.allSettled([
         fetchLimitPools(tradeDate),
-        fetchRecentMarketAvgTurnover5d(tradeDate)
+        fetchRecentMarketDailyTurnoverMap(25)
       ]);
 
       const limitPools = limitRes.status === 'fulfilled' ? limitRes.value : null;
       if (limitRes.status === 'rejected') degradedSources.push('limit_pools');
 
-      const avgTurnover5d = avgTurnoverRes.status === 'fulfilled' ? avgTurnoverRes.value : null;
-      if (avgTurnoverRes.status === 'rejected') degradedSources.push('turnover_5d_avg');
+      const turnoverMap = turnoverMapRes.status === 'fulfilled' ? turnoverMapRes.value : null;
+      if (turnoverMapRes.status === 'rejected') degradedSources.push('turnover_5d_avg');
+
+      // 计算近 5 个历史交易日均量（不含 tradeDate 当日）
+      let avgTurnover5d: number | null = null;
+      if (turnoverMap && turnoverMap.size > 0) {
+        const prevDates = Array.from(turnoverMap.keys())
+          .filter((d) => d < tradeDate)
+          .sort()
+          .slice(-5);
+        if (prevDates.length > 0) {
+          avgTurnover5d = prevDates.reduce((acc, d) => acc + (turnoverMap.get(d) || 0), 0) / prevDates.length;
+        }
+      }
+
+      // 用沪深真实总成交额修正历史日线 mainRatio（东财 daykline 原 f57 仅除了上证单市成交额导致虚高约 2 倍）
+      const normalizedDailyHistory: DailyCapitalFlowPoint[] = dailyHistory.map((item) => {
+        const dayTurn = turnoverMap?.get(item.date);
+        if (dayTurn && dayTurn > 0) {
+          return { ...item, mainRatio: roundNum((item.mainNet / dayTurn) * 100, 2) };
+        }
+        return item;
+      });
+
+      // 若盘中 daykline 尚未落盘当日条目，用当日实时沪深资金结构补齐末尾；若已存在则对齐最新实时值
+      if (breadthFlow?.todayStructure) {
+        const ts = breadthFlow.todayStructure;
+        const lastIdx = normalizedDailyHistory.findIndex((d) => d.date === tradeDate);
+        const livePoint: DailyCapitalFlowPoint = {
+          date: tradeDate,
+          mainNet: ts.mainNetInflow,
+          mainRatio: ts.mainNetRatio,
+          superLargeNet: ts.superLargeNetInflow,
+          largeNet: ts.largeNetInflow,
+          mediumNet: ts.mediumNetInflow,
+          smallNet: ts.smallNetInflow,
+          shClose: lastIdx >= 0 ? normalizedDailyHistory[lastIdx].shClose : null,
+          shChangePct: lastIdx >= 0 ? normalizedDailyHistory[lastIdx].shChangePct : null
+        };
+        if (lastIdx >= 0) {
+          normalizedDailyHistory[lastIdx] = livePoint;
+        } else if (
+          normalizedDailyHistory.length === 0 ||
+          tradeDate > normalizedDailyHistory[normalizedDailyHistory.length - 1].date
+        ) {
+          normalizedDailyHistory.push(livePoint);
+        }
+      }
 
       return {
         asOf: dayjs().tz(DEFAULT_TZ).format('YYYY-MM-DD HH:mm:ss'),
@@ -239,7 +285,7 @@ async function fetchCoreMarketBundle(forceRefresh = false): Promise<CoreMarketBu
         session,
         breadthFlow,
         intradayFlow,
-        dailyHistory,
+        dailyHistory: normalizedDailyHistory,
         limitPools,
         crossBorder,
         avgTurnover5d,
@@ -364,7 +410,7 @@ export async function getHotSectors(
   const sort: SectorSortKey = options.sort || 'hot';
   const order: 'desc' | 'asc' = options.order || 'desc';
   const filterNoise = options.filterNoise !== false;
-  const limit = Math.max(1, Math.min(260, options.limit ?? 30));
+  const limit = Math.max(1, Math.min(600, options.limit ?? 30));
 
   const session = await getMarketSessionStatus();
   const cacheKey = `sectors_raw:${type}:${filterNoise ? '1' : '0'}`;
@@ -382,10 +428,10 @@ export async function getHotSectors(
   const enriched: HotSectorItem[] = rawSectors.map((row) => {
     const normalized = normalizeSectorName(row.name);
     let limitUpCount = limitUpMap[normalized] || limitUpMap[row.name] || 0;
-    if (limitUpCount === 0 && normalized.length >= 2) {
-      // 允许涨停池简称（如“计算机设”）前缀匹配板块名
+    if (limitUpCount === 0 && normalized.length >= 3) {
+      // 适配涨停池 hybk 被截断为 4 字的情况（如“计算机设”前缀匹配“计算机设备”），仅做前缀匹配避免“能源”误匹配“新能源”
       for (const [k, cnt] of Object.entries(limitUpMap)) {
-        if (k.length >= 2 && (normalized.includes(k) || k.includes(normalized))) {
+        if (k.length >= 3 && (normalized.startsWith(k) || k.startsWith(normalized))) {
           limitUpCount += cnt;
         }
       }
@@ -468,7 +514,15 @@ export async function getMarketFlows(
   const sum5dMainNet = last5.reduce((acc, item) => acc + item.mainNet, 0);
   const sum10dMainNet = last10.reduce((acc, item) => acc + item.mainNet, 0);
 
-  const allIndustrySectors = sectorsRes?.items ?? [];
+  const allIndustrySectors = (sectorsRes?.items ?? []).filter((item) => {
+    const val =
+      sectorPeriod === '5d'
+        ? item.mainNetInflow5d
+        : sectorPeriod === '10d'
+          ? item.mainNetInflow10d
+          : item.mainNetInflow1d;
+    return !isNil(val);
+  });
   const topInflow = allIndustrySectors.slice(0, 5);
   const topOutflow = [...allIndustrySectors].reverse().slice(0, 5);
 
@@ -517,7 +571,7 @@ export async function getSectorDetail(options: {
         period: '1d',
         sort: 'hot',
         filterNoise: false,
-        limit: 260
+        limit: 600
       });
       asOf = res.asOf;
       tradeDate = res.tradeDate;
