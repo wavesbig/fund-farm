@@ -2,11 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import { isNil } from 'lodash';
-import { ArrowDownRight, ArrowUpRight, Globe2, Info, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Globe2, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type {
   DailyCapitalFlowPoint,
   HotSectorItem,
@@ -21,6 +20,7 @@ import {
   getFinColorClass,
   getSectorPeriodMetrics
 } from './formatters';
+import HelpTip from './HelpTip';
 
 export interface CapitalFlowPanelProps {
   data?: MarketCapitalFlows;
@@ -329,6 +329,11 @@ export default function CapitalFlowPanel({
             <div className="flex items-center gap-1.5">
               <Wallet className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">资金走向分析</h2>
+              <HelpTip
+                title="主力与五档资金流怎么看？"
+                content="按单笔委托成交额切分的行业通用估算口径：「主力 = 超大单 + 大单」近似代表机构与游资大资金；「小单」近似代表散户零散资金。沪深两市五档之和严格守恒。"
+                tip="红实线往上代表大资金持续买进，若主力流出而小单流入，多为大资金兑现、散户接盘。"
+              />
             </div>
 
             <ToggleGroup
@@ -425,7 +430,14 @@ export default function CapitalFlowPanel({
       <div className="lg:col-span-6 rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-4">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold text-foreground">行业主力攻防 Top 5</h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-base font-semibold text-foreground">行业主力攻防 Top 5</h3>
+              <HelpTip
+                title="行业主力攻防 Top 5"
+                content="展示今天或最近 5/10 个交易日里，主力大资金买进最多和卖出最多的前 5 个一级行业，一眼看清钱从哪里流出、往哪里抱团。"
+                tip="点击任意行业可直接查看该行业对应的可买 ETF 和指数基金。"
+              />
+            </div>
             <ToggleGroup
               type="single"
               value={sectorPeriod}
@@ -534,7 +546,12 @@ export default function CapitalFlowPanel({
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Globe2 className="size-3.5 text-muted-foreground" />
-                  南向资金（港股通）
+                  <span>南向资金（港股通）</span>
+                  <HelpTip
+                    title="南向资金（港股通）"
+                    content="内地资金通过港股通渠道买卖港股的实时净买入额，正数表示内地资金正在加仓港股。"
+                    tip="直接参考于恒生指数、恒生科技、港股创新药等港股基金的资金面。"
+                  />
                 </span>
                 <span className="text-[11px] tabular-nums">净买入</span>
               </div>
@@ -551,18 +568,15 @@ export default function CapitalFlowPanel({
 
             <div className="rounded-lg border border-border/70 bg-background/50 p-2.5 space-y-1">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>北向资金（陆股通）</span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex items-center gap-0.5 text-[11px] cursor-default">
-                      成交额
-                      <Info className="size-3" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs">{data.crossBorder.northboundNote}</p>
-                  </TooltipContent>
-                </Tooltip>
+                <span className="inline-flex items-center gap-1">
+                  <span>北向资金（陆股通）</span>
+                  <HelpTip
+                    title="北向资金（陆股通）"
+                    content="境外资金通过港交所买卖 A 股的总成交额，用来观察外资参与活跃度。"
+                    tip={data.crossBorder.northboundNote}
+                  />
+                </span>
+                <span className="text-[11px] tabular-nums">总成交额</span>
               </div>
               <div className="text-base font-bold tabular-nums text-foreground">
                 {formatTurnoverAmount(data.crossBorder.northboundTurnover)}

@@ -27,6 +27,7 @@ import type {
 } from '../lib/market/types';
 import SentimentPanel from './market/SentimentPanel';
 import CapitalFlowPanel from './market/CapitalFlowPanel';
+import HelpTip from './market/HelpTip';
 import { formatSignedPct, formatSignedYi, getFinColorClass, getSectorPeriodMetrics } from './market/formatters';
 
 export interface MarketTabProps {
@@ -241,6 +242,11 @@ export default function MarketTab({ isActive }: MarketTabProps) {
             <div className="flex items-center gap-1.5">
               <Layers className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">近期热点板块</h2>
+              <HelpTip
+                title="热点板块与热度分怎么看？"
+                content="「热度分 (0~100)」综合了涨跌幅、主力净流入、板块内上涨比例和涨停家数，避免只看单日涨幅被冷门小板块误导。切「近5日 / 近10日」能识别真正有持续性的主线。"
+                tip="「持有 N」代表你现有持仓里已有 N 只基金覆盖该板块；点击卡片可直接看关联 ETF 并一键加自选。"
+              />
               <span className="hidden sm:inline text-xs text-muted-foreground ml-1">
                 点击卡片穿透关联 ETF / 指数基金
               </span>
@@ -361,10 +367,16 @@ export default function MarketTab({ isActive }: MarketTabProps) {
             </ToggleGroup>
 
             {sectorType === 'concept' && (
-              <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-auto cursor-pointer select-none">
-                <Switch checked={filterNoise} onCheckedChange={setFilterNoise} />
-                <span>过滤伪概念</span>
-              </label>
+              <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground sm:ml-auto select-none">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <Switch checked={filterNoise} onCheckedChange={setFilterNoise} />
+                  <span>过滤伪概念</span>
+                </label>
+                <HelpTip
+                  title="过滤伪概念"
+                  content="自动隐藏「融资融券、深股通、昨日涨停、地区板块」等非产业统计标签，只保留真正的行业与科技题材。"
+                />
+              </div>
             )}
           </div>
         </div>
@@ -468,7 +480,14 @@ export default function MarketTab({ isActive }: MarketTabProps) {
             <div className="flex items-center gap-1.5">
               <Sparkles className="size-4 text-muted-foreground shrink-0" />
               <h2 className="text-base font-semibold text-foreground">今日涨停潮主线</h2>
-              <span className="text-xs text-muted-foreground">按涨停个股所属行业聚合，点击查看关联主题基金</span>
+              <HelpTip
+                title="今日涨停潮主线"
+                content="把今天所有涨停股票按所属行业归类统计，涨停最扎堆的方向通常是当天短线资金最认可的主线。"
+                tip="点击任意主线即可查看对应的主题 ETF 与指数基金。"
+              />
+              <span className="text-xs text-muted-foreground hidden sm:inline">
+                按涨停个股所属行业聚合，点击查看关联主题基金
+              </span>
             </div>
             {overview?.limitStats && (
               <span className="text-xs text-muted-foreground tabular-nums">

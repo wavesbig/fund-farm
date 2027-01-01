@@ -26,6 +26,7 @@ import {
   getFinColorClass,
   getSentimentVisualMeta
 } from './formatters';
+import HelpTip from './HelpTip';
 
 export interface SentimentPanelProps {
   data?: MarketSentimentOverview;
@@ -75,6 +76,14 @@ function SentimentGauge({ score, stroke }: { score: number; stroke: string }) {
     </div>
   );
 }
+
+const SENTIMENT_PLAIN_HINT: Record<MarketSentimentOverview['level'], string> = {
+  ice: '市场很冷、跌多涨少，适合多看少动或耐心观望。',
+  cold: '情绪偏谨慎，赚钱难度较高，注意控制仓位节奏。',
+  neutral: '市场处于震荡分化状态，更看重选对板块方向。',
+  warm: '整体偏暖活跃、赚钱效应较好，主线相对清晰。',
+  hot: '情绪很热、普涨明显，持有可顺势观察，短线追高需谨慎。'
+};
 
 const BREAKDOWN_LABELS: Array<{
   key: keyof MarketSentimentOverview['breakdown'];
@@ -156,6 +165,11 @@ export default function SentimentPanel({
           <div className="flex items-center gap-1.5">
             <Activity className="size-4 text-muted-foreground shrink-0" />
             <h2 className="text-base font-semibold text-foreground">市场情绪温度计</h2>
+            <HelpTip
+              title="情绪温度计（0~100 分）"
+              content="把全市场涨跌家数、涨停封板情况、主力资金态度、成交量能和宽基指数强弱合在一起打分，直观反映今天市场是冷是热。"
+              tip="0~40 偏冷谨慎 · 41~60 震荡分化 · 61~80 偏暖活跃 · 81~100 过热防追高"
+            />
           </div>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs text-xs font-medium bg-secondary text-secondary-foreground tabular-nums">
             <span
@@ -224,7 +238,9 @@ export default function SentimentPanel({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{data.summary}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                {SENTIMENT_PLAIN_HINT[data.level]}
+              </p>
             </div>
           </div>
 
@@ -241,7 +257,14 @@ export default function SentimentPanel({
         {/* KPI 1：全A涨跌广度 */}
         <div className="lg:col-span-2 rounded-lg border border-border bg-background/50 p-3.5 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>全 A 涨跌广度</span>
+            <span className="inline-flex items-center gap-1">
+              <span>全 A 涨跌广度</span>
+              <HelpTip
+                title="全 A 涨跌广度"
+                content="统计全市场 5,000 多只股票里，今天有多少在涨、多少在跌。"
+                tip="占比高于 60% 通常是普涨好赚钱；若指数红但下跌家数多，说明只是少数大权重拉盘。"
+              />
+            </span>
             <TrendingUp className="size-3.5 text-muted-foreground/70" />
           </div>
           <div>
@@ -272,7 +295,14 @@ export default function SentimentPanel({
         {/* KPI 2：涨跌停与赚钱效应 */}
         <div className="lg:col-span-2 rounded-lg border border-border bg-background/50 p-3.5 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>涨跌停 / 封板率</span>
+            <span className="inline-flex items-center gap-1">
+              <span>涨跌停 / 封板率</span>
+              <HelpTip
+                title="涨跌停与封板率"
+                content="涨停多、跌停少说明短线人气旺。「封板率」是封住涨停没被砸开的比例；「炸板」指盘中涨停又回落；「最高连板」代表短线龙头连涨天数。"
+                tip="封板率超过 75% 通常说明资金承接坚决，情绪较强。"
+              />
+            </span>
             <Flame className="size-3.5 text-muted-foreground/70" />
           </div>
           {data.limitStats ? (
@@ -303,7 +333,14 @@ export default function SentimentPanel({
         {/* KPI 3：两市+北证成交额 */}
         <div className="lg:col-span-2 rounded-lg border border-border bg-background/50 p-3.5 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>全 A 成交量能</span>
+            <span className="inline-flex items-center gap-1">
+              <span>全 A 成交量能</span>
+              <HelpTip
+                title="全 A 成交量能"
+                content="沪、深、北三市一共买卖了多少钱，用来衡量市场活跃度。右侧百分比是对比最近 5 个交易日平均成交额的增减。"
+                tip="放量上涨通常更有持续性；持续缩量说明场外资金偏观望。"
+              />
+            </span>
             <BarChart2 className="size-3.5 text-muted-foreground/70" />
           </div>
           <div>
@@ -332,7 +369,14 @@ export default function SentimentPanel({
         {/* KPI 4：大小盘风格强弱 */}
         <div className="lg:col-span-2 rounded-lg border border-border bg-background/50 p-3.5 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>市场风格强弱</span>
+            <span className="inline-flex items-center gap-1">
+              <span>市场风格强弱</span>
+              <HelpTip
+                title="大小盘风格强弱"
+                content="「大盘蓝筹」看沪深300与上证50（大市值蓝筹公司）；「双创成长」看创业板指与科创50（科技与成长方向）。"
+                tip="方便对照你手里持有的蓝筹宽基或科技成长类基金今天是否处于占优风格。"
+              />
+            </span>
             <Scale className="size-3.5 text-muted-foreground/70" />
           </div>
           <div>
